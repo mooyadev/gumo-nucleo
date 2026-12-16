@@ -268,7 +268,7 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="app-main-column">
+      <div className="main-wrap app-main-column">
         <header className="topbar">
           <div className="topbar-left">
             <button
@@ -299,7 +299,7 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="topbar-right">
+          <div className="topbar-actions topbar-right">
             <button
               type="button"
               className="search-trigger"
