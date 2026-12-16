@@ -2,7 +2,143 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BrandIconGumoIA } from "@/components/brand-marks";
+import { parseMarkdownBlocks } from "@/lib/markdown";
 import { getRouteMeta } from "@/lib/navigation";
+
+function renderInlineTokens(tokens, keyPrefix) {
+  return tokens.map((tok, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    switch (tok.type) {
+      case "code":
+        return (
+          <code key={key} className="ai-md-code">
+            {tok.text}
+          </code>
+        );
+      case "link":
+        return (
+          <a
+            key={key}
+            href={tok.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ai-md-link"
+          >
+            {tok.label}
+          </a>
+        );
+      case "bold_italic":
+        return (
+          <strong key={key}>
+            <em>{renderInlineTokens(tok.children || [], `${key}-bi`)}</em>
+          </strong>
+        );
+      case "bold":
+        return (
+          <strong key={key} className="ai-md-strong">
+            {renderInlineTokens(tok.children || [], `${key}-b`)}
+          </strong>
+        );
+      case "italic":
+        return (
+          <em key={key}>{renderInlineTokens(tok.children || [], `${key}-i`)}</em>
+        );
+      case "text":
+      default:
+        return <span key={key}>{tok.text}</span>;
+    }
+  });
+}
+
+/**
+ * Renderizador seguro de Markdown em React (elementos React puros, sem HTML cru).
+ */
+export function MarkdownContent({ text }) {
+  const blocks = parseMarkdownBlocks(text);
+  if (blocks.length === 0) return null;
+
+  return (
+    <div className="ai-md-root">
+      {blocks.map((block, idx) => {
+        const key = `ai-md-${idx}`;
+        switch (block.type) {
+          case "heading": {
+            const content = renderInlineTokens(block.tokens, `${key}-h`);
+            if (block.level <= 2) {
+              return (
+                <h2 key={key} className="ai-md-h2">
+                  {content}
+                </h2>
+              );
+            }
+            if (block.level === 3) {
+              return (
+                <h3 key={key} className="ai-md-h3">
+                  {content}
+                </h3>
+              );
+            }
+            return (
+              <h4 key={key} className="ai-md-h4">
+                {content}
+              </h4>
+            );
+          }
+          case "code_block":
+            return (
+              <pre key={key} className="ai-md-pre">
+                <code>{block.code}</code>
+              </pre>
+            );
+          case "hr":
+            return <hr key={key} className="ai-md-hr" />;
+          case "blockquote":
+            return (
+              <blockquote key={key} className="ai-md-quote">
+                {block.lines.map((lineTokens, li) => (
+                  <p key={`${key}-q-${li}`}>
+                    {renderInlineTokens(lineTokens, `${key}-q-${li}`)}
+                  </p>
+                ))}
+              </blockquote>
+            );
+          case "ul":
+            return (
+              <ul key={key} className="ai-md-list">
+                {block.items.map((itemTokens, li) => (
+                  <li key={`${key}-ul-${li}`}>
+                    {renderInlineTokens(itemTokens, `${key}-ul-${li}`)}
+                  </li>
+                ))}
+              </ul>
+            );
+          case "ol":
+            return (
+              <ol key={key} className="ai-md-list is-ordered">
+                {block.items.map((itemTokens, li) => (
+                  <li key={`${key}-ol-${li}`}>
+                    {renderInlineTokens(itemTokens, `${key}-ol-${li}`)}
+                  </li>
+                ))}
+              </ol>
+            );
+          case "paragraph":
+          default:
+            return (
+              <p key={key} className="ai-md-p">
+                {(block.lines || []).map((lineTokens, li) => (
+                  <span key={`${key}-p-${li}`}>
+                    {li > 0 && <br />}
+                    {renderInlineTokens(lineTokens, `${key}-p-${li}`)}
+                  </span>
+                ))}
+              </p>
+            );
+        }
+      })}
+    </div>
+  );
+}
 
 const QUICK_CHIPS = [
   {
@@ -243,21 +379,25 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
                   key={`${msg.role}-${idx}`}
                   className={`ai-bubble ${msg.role === "user" ? "is-user" : "is-assistant"}`}
                 >
-                  <div>{msg.text}</div>
-                  {msg.role === "assistant" && (
-                    <div className="ai-bubble-actions">
-                      <span className="mono" style={{ fontSize: 10.5, color: "var(--text-tertiary)" }}>
-                        {msg.model || modelName}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        style={{ height: 24, padding: "0 8px", fontSize: 11 }}
-                        onClick={() => copyReply(idx, msg.text)}
-                      >
-                        {copiedIndex === idx ? "Copiado ✓" : "Copiar"}
-                      </button>
-                    </div>
+                  {msg.role === "user" ? (
+                    <div>{msg.text}</div>
+                  ) : (
+                    <>
+                      <MarkdownContent text={msg.text} />
+                      <div className="ai-bubble-actions">
+                        <span className="mono" style={{ fontSize: 10.5, color: "var(--text-tertiary)" }}>
+                          {msg.model || modelName}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ height: 24, padding: "0 8px", fontSize: 11 }}
+                          onClick={() => copyReply(idx, msg.text)}
+                        >
+                          {copiedIndex === idx ? "Copiado ✓" : "Copiar"}
+                        </button>
+                      </div>
+                    </>
                   )}
                 </div>
               ))}

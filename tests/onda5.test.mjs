@@ -34,10 +34,16 @@ import {
   buildExecutiveSnapshot,
   buildGumoIASystemInstruction,
   buildInteractionInput,
+  callGeminiInteractionsWithRetry,
   extractInteractionText,
   resolveGeminiConfig,
   runGumoIAChat,
 } from "../lib/gumo-ia.js";
+import {
+  flattenInlineTokens,
+  parseInlineMarkdown,
+  parseMarkdownBlocks,
+} from "../lib/markdown.js";
 
 /**
  * Adaptador D1 em memória sobre node:sqlite para exercitar Migration v5 e SQL real sem PRAGMA.
@@ -633,4 +639,134 @@ test("6. Regressão Onda 5: SCHEMA_VERSION = 5, zero PRAGMA, wrangler.jsonc inta
   assert.deepEqual(wrangler.r2_buckets, [
     { binding: "ASSETS_BUCKET", bucket_name: "gumo-nucleo-assets" },
   ]);
+
+  // Drawer da Gumô IA nunca usa dangerouslySetInnerHTML
+  const drawerSource = readFileSync(join(repoRoot, "components/gumo-ia-drawer.js"), "utf8");
+  assert.equal(drawerSource.includes("dangerouslySetInnerHTML"), false);
+});
+
+test("7. Renderizador Markdown seguro (lib/markdown.js): títulos, negrito, itálico, código, listas e bloqueio XSS", () => {
+  const md = [
+    "## Resumo Executivo",
+    "",
+    "### **Prioridades** da Semana",
+    "MRR atual: **R$ 297,00** com *margem positiva* e modelo `gemini-4-hydrogen`.",
+    "",
+    "- Fechar piloto **Gumô Flow**",
+    "- Publicar pauta no Muse",
+    "",
+    "1. Rodar testes",
+    "2. Revisar PR",
+    "",
+    "> Link seguro [Site](https://gumovibetech.com.br) e bloqueado [XSS](javascript:alert(1)).",
+    "",
+    "```bash",
+    "npx wrangler secret put GEMINI_API_KEY",
+    "```",
+  ].join("\n");
+
+  const blocks = parseMarkdownBlocks(md);
+  assert.equal(blocks[0].type, "heading");
+  assert.equal(blocks[0].level, 2);
+  assert.equal(flattenInlineTokens(blocks[0].tokens), "Resumo Executivo");
+
+  assert.equal(blocks[1].type, "heading");
+  assert.equal(blocks[1].level, 3);
+  assert.equal(blocks[1].tokens[0].type, "bold");
+  assert.equal(flattenInlineTokens(blocks[1].tokens), "Prioridades da Semana");
+  assert.equal(flattenInlineTokens(blocks[1].tokens).includes("**"), false);
+
+  assert.equal(blocks[2].type, "paragraph");
+  const pTokens = blocks[2].lines[0];
+  assert.ok(pTokens.some((t) => t.type === "bold" && flattenInlineTokens(t.children) === "R$ 297,00"));
+  assert.ok(pTokens.some((t) => t.type === "italic" && flattenInlineTokens(t.children) === "margem positiva"));
+  assert.ok(pTokens.some((t) => t.type === "code" && t.text === "gemini-4-hydrogen"));
+
+  assert.equal(blocks[3].type, "ul");
+  assert.equal(blocks[3].items.length, 2);
+  assert.equal(blocks[4].type, "ol");
+  assert.equal(blocks[4].items.length, 2);
+
+  assert.equal(blocks[5].type, "blockquote");
+  const qTokens = blocks[5].lines[0];
+  assert.ok(qTokens.some((t) => t.type === "link" && t.href === "https://gumovibetech.com.br"));
+  assert.equal(qTokens.some((t) => t.type === "link" && String(t.href).startsWith("javascript:")), false);
+
+  assert.equal(blocks[6].type, "code_block");
+  assert.equal(blocks[6].code, "npx wrangler secret put GEMINI_API_KEY");
+
+  const inline = parseInlineMarkdown("Texto **forte**, *suave* e `code`.");
+  assert.equal(flattenInlineTokens(inline), "Texto forte, suave e code.");
+});
+
+test("8. Retry automático em HTTP 503 e 429 transitório (lib/gumo-ia.js)", async () => {
+  let attempts = 0;
+  const delays = [];
+
+  const fetch503Then200 = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      return {
+        ok: false,
+        status: 503,
+        async json() {
+          return { error: { message: "Temporary overload" } };
+        },
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          id: "int-retry-ok",
+          status: "completed",
+          steps: [{ type: "model_output", content: [{ type: "text", text: "## Recuperado com sucesso" }] }],
+        };
+      },
+    };
+  };
+
+  const res = await runGumoIAChat({
+    message: "Resumo executivo",
+    env: { GEMINI_API_KEY: "test-key" },
+    fetchImpl: fetch503Then200,
+    sleepImpl: async (ms) => {
+      delays.push(ms);
+    },
+    retryDelayMs: 1200,
+  });
+
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [1200]);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.retried, true);
+  assert.equal(res.reply, "## Recuperado com sucesso");
+
+  // 503 persistente -> retorna erro amigável após 2 tentativas
+  let failAttempts = 0;
+  const persistent503 = await callGeminiInteractionsWithRetry({
+    apiKey: "test-key",
+    model: DEFAULT_GEMINI_MODEL,
+    systemInstruction: "sys",
+    input: "oi",
+    fetchImpl: async () => {
+      failAttempts += 1;
+      return {
+        ok: false,
+        status: 503,
+        async json() {
+          return { error: { message: "Overloaded" } };
+        },
+      };
+    },
+    sleepImpl: async () => {},
+    retryDelayMs: 10,
+  });
+
+  assert.equal(failAttempts, 2);
+  assert.equal(persistent503.ok, false);
+  assert.equal(persistent503.status, 503);
+  assert.equal(persistent503.retried, true);
+  assert.ok(persistent503.error.includes("sobrecarregada"));
 });
