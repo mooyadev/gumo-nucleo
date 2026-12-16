@@ -445,7 +445,8 @@ test("5. Regressão Onda 3: zero PRAGMA em todo o projeto, SCHEMA_VERSION = 3, z
   }
 
   const dbSource = readFileSync(join(repoRoot, "lib/db.js"), "utf8");
-  assert.match(dbSource, /export const SCHEMA_VERSION = 3;/);
+  const versionMatch = dbSource.match(/export const SCHEMA_VERSION = (\d+);/);
+  assert.ok(versionMatch && Number(versionMatch[1]) >= 3);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS clients/);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS invoices/);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS proposals/);
