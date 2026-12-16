@@ -1,0 +1,361 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { BrandIconGumoIA, BrandLogoNucleo } from "@/components/brand-marks";
+import { GlobalSearchModal } from "@/components/global-search-modal";
+import { GumoIADrawer } from "@/components/gumo-ia-drawer";
+import { NAV_SECTIONS, getRouteMeta } from "@/lib/navigation";
+import { THEME_COOKIE_NAME, normalizeTheme } from "@/lib/theme";
+
+function NavIcon({ name }) {
+  const props = {
+    width: 17,
+    height: 17,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.9,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true,
+  };
+
+  switch (name) {
+    case "cockpit":
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="7" height="9" rx="1.5" />
+          <rect x="14" y="3" width="7" height="5" rx="1.5" />
+          <rect x="14" y="12" width="7" height="9" rx="1.5" />
+          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </svg>
+      );
+    case "key":
+      return (
+        <svg {...props}>
+          <circle cx="7.5" cy="15.5" r="4.5" />
+          <path d="m11 12 9.5-9.5" />
+          <path d="m18 5 3 3" />
+          <path d="m15 8 2.5 2.5" />
+        </svg>
+      );
+    case "users":
+      return (
+        <svg {...props}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+    case "layers":
+      return (
+        <svg {...props}>
+          <path d="m12 2 9 4.5-9 4.5-9-4.5Z" />
+          <path d="m3 12 9 4.5 9-4.5" />
+          <path d="m3 17.5 9 4.5 9-4.5" />
+        </svg>
+      );
+    case "file":
+      return (
+        <svg {...props}>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6" />
+          <path d="M8 13h8" />
+          <path d="M8 17h5" />
+        </svg>
+      );
+    case "cpu":
+      return (
+        <svg {...props}>
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+          <rect x="9" y="9" width="6" height="6" rx="1" />
+          <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
+        </svg>
+      );
+    case "server":
+    default:
+      return (
+        <svg {...props}>
+          <rect x="3" y="4" width="18" height="6" rx="1.5" />
+          <rect x="3" y="14" width="18" height="6" rx="1.5" />
+          <circle cx="7" cy="7" r="1" fill="currentColor" />
+          <circle cx="7" cy="17" r="1" fill="currentColor" />
+        </svg>
+      );
+  }
+}
+
+export function AppShell({
+  user,
+  initialTheme = "dark",
+  hasGeminiKey = false,
+  searchProducts = [],
+  searchInfraCosts = [],
+  children,
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [theme, setTheme] = useState(normalizeTheme(initialTheme));
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [pendingPath, setPendingPath] = useState(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const routeMeta = getRouteMeta(pathname);
+
+  // Limpa estado otimista pendingPath e fecha o drawer mobile ao concluir navegação
+  useEffect(() => {
+    setPendingPath(null);
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  // Atalho global ⌘K / Ctrl+K e ESC para drawer mobile
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (event.key === "Escape" && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      document.cookie = `${THEME_COOKIE_NAME}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+      return next;
+    });
+  }, []);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+      });
+    } finally {
+      router.push("/login");
+      router.refresh();
+    }
+  };
+
+  const userInitials = (user?.name || user?.email || "GV")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+
+  return (
+    <div className="app-shell">
+      <div
+        className={`sidebar-backdrop ${mobileMenuOpen ? "is-open" : ""}`}
+        onClick={() => setMobileMenuOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        className={`sidebar ${mobileMenuOpen ? "is-open" : ""}`}
+        aria-label="Navegação principal"
+      >
+        <div className="sidebar-header">
+          <Link
+            href="/"
+            onClick={() => {
+              if (pathname !== "/") setPendingPath("/");
+            }}
+          >
+            <BrandLogoNucleo size={30} showBadge />
+          </Link>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Fechar menu lateral"
+          >
+            ✕
+          </button>
+        </div>
+
+        <nav className="sidebar-nav">
+          {NAV_SECTIONS.map((section) => (
+            <div key={section.id}>
+              <div className="sidebar-section-title">{section.title}</div>
+              <div className="sidebar-links">
+                {section.items.map((item) => {
+                  const isPending = pendingPath === item.href && pathname !== item.href;
+                  const isActive = pendingPath
+                    ? pendingPath === item.href
+                    : pathname === item.href;
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`sidebar-link ${isActive ? "is-active" : ""} ${
+                        isPending ? "is-pending" : ""
+                      }`}
+                      onClick={() => {
+                        if (pathname !== item.href) {
+                          setPendingPath(item.href);
+                        }
+                        setMobileMenuOpen(false);
+                      }}
+                    >
+                      <span className="sidebar-link-main">
+                        <span className="sidebar-link-icon">
+                          <NavIcon name={item.icon} />
+                        </span>
+                        <span>{item.label}</span>
+                      </span>
+                      {isPending ? (
+                        <span className="sidebar-pending-dot" aria-label="Carregando rota" />
+                      ) : item.wave ? (
+                        <span className="sidebar-wave-pill">{item.wave}</span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-user-card">
+            <div className="sidebar-avatar" aria-hidden="true">
+              {user?.picture ? (
+                <img src={user.picture} alt="" referrerPolicy="no-referrer" />
+              ) : (
+                userInitials
+              )}
+            </div>
+            <div className="sidebar-user-meta">
+              <div className="sidebar-user-name">{user?.name || "Fundador"}</div>
+              <div className="sidebar-user-email mono">{user?.email}</div>
+            </div>
+          </div>
+
+          <div className="sidebar-footer-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={toggleTheme}
+              title="Alternar tema escuro/claro"
+            >
+              <span>{theme === "dark" ? "☀ Claro" : "☾ Escuro"}</span>
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={handleLogout}
+              disabled={loggingOut}
+            >
+              <span>{loggingOut ? "Saindo..." : "Sair"}</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="app-main-column">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Abrir menu de navegação"
+              aria-expanded={mobileMenuOpen}
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+
+            <div className="topbar-breadcrumb">
+              <span className="topbar-section-tag">{routeMeta.sectionTitle}</span>
+              <span className="topbar-sep">/</span>
+              <span className="topbar-page-title">{routeMeta.label}</span>
+            </div>
+          </div>
+
+          <div className="topbar-right">
+            <button
+              type="button"
+              className="search-trigger"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Abrir busca global (Command K)"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span className="search-trigger-label">Buscar...</span>
+              <span className="kbd-badge">⌘K</span>
+            </button>
+
+            <button
+              type="button"
+              className="ai-trigger-btn"
+              onClick={() => setAiOpen(true)}
+              aria-label="Abrir drawer contextual Gumô IA"
+            >
+              <BrandIconGumoIA size={22} />
+            </button>
+          </div>
+        </header>
+
+        <main className="app-content">{children}</main>
+      </div>
+
+      <GlobalSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        products={searchProducts}
+        infraCosts={searchInfraCosts}
+        onOpenAi={() => setAiOpen(true)}
+        onToggleTheme={toggleTheme}
+        onNavigateStart={(href) => {
+          if (pathname !== href) setPendingPath(href);
+        }}
+      />
+
+      <GumoIADrawer
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        pathname={pathname}
+        hasGeminiKey={hasGeminiKey}
+      />
+    </div>
+  );
+}
