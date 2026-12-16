@@ -6,8 +6,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { BrandIconGumoIA, BrandLogoNucleo } from "@/components/brand-marks";
 import { GlobalSearchModal } from "@/components/global-search-modal";
 import { GumoIADrawer } from "@/components/gumo-ia-drawer";
+import { usePwaInstall } from "@/components/pwa-register";
 import { NAV_SECTIONS, getRouteMeta } from "@/lib/navigation";
 import { THEME_COOKIE_NAME, normalizeTheme } from "@/lib/theme";
+
+const MOBILE_BOTTOM_SHORTCUTS = [
+  { href: "/", label: "Cockpit", icon: "cockpit" },
+  { href: "/clientes", label: "Clientes", icon: "users" },
+  { href: "/conteudo", label: "Conteúdo", icon: "file" },
+  { href: "/cortex", label: "Córtex", icon: "cpu" },
+];
 
 function NavIcon({ name }) {
   const props = {
@@ -75,6 +83,20 @@ function NavIcon({ name }) {
           <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
         </svg>
       );
+    case "menu":
+      return (
+        <svg {...props}>
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      );
+    case "download":
+      return (
+        <svg {...props}>
+          <path d="M12 3v12" />
+          <path d="m7 10 5 5 5-5" />
+          <path d="M5 21h14" />
+        </svg>
+      );
     case "server":
     default:
       return (
@@ -104,14 +126,27 @@ export function AppShell({
   const [aiOpen, setAiOpen] = useState(false);
   const [pendingPath, setPendingPath] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const { canInstall, installing, promptInstall } = usePwaInstall();
 
   const routeMeta = getRouteMeta(pathname);
+  const activePath = pendingPath || pathname;
+  const isSecondaryRoute = !MOBILE_BOTTOM_SHORTCUTS.some((item) => item.href === activePath);
 
   // Limpa estado otimista pendingPath e fecha o drawer mobile ao concluir navegação
   useEffect(() => {
     setPendingPath(null);
     setMobileMenuOpen(false);
   }, [pathname]);
+
+  // Trava rolagem do fundo enquanto o drawer mobile estiver aberto
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileMenuOpen]);
 
   // Atalho global ⌘K / Ctrl+K e ESC para drawer mobile
   useEffect(() => {
@@ -133,6 +168,15 @@ export function AppShell({
       const next = prev === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       document.cookie = `${THEME_COOKIE_NAME}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+      const nextColor = next === "dark" ? "#09090F" : "#F7F8FC";
+      let meta = document.querySelector('meta[name="theme-color"][data-gumo-theme="true"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.setAttribute("name", "theme-color");
+        meta.setAttribute("data-gumo-theme", "true");
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute("content", nextColor);
       return next;
     });
   }, []);
@@ -233,6 +277,19 @@ export function AppShell({
         </nav>
 
         <div className="sidebar-footer">
+          {canInstall && (
+            <button
+              type="button"
+              className="sidebar-install-btn"
+              onClick={promptInstall}
+              disabled={installing}
+              title="Instalar Gumô Núcleo na tela inicial"
+            >
+              <NavIcon name="download" />
+              <span>{installing ? "Instalando..." : "Instalar App"}</span>
+            </button>
+          )}
+
           <div className="sidebar-user-card">
             <div className="sidebar-avatar" aria-hidden="true">
               {user?.picture ? (
@@ -337,6 +394,46 @@ export function AppShell({
 
         <main className="app-content">{children}</main>
       </div>
+
+      <nav className="mobile-bottom-nav" aria-label="Atalhos rápidos mobile">
+        {MOBILE_BOTTOM_SHORTCUTS.map((item) => {
+          const isActive = activePath === item.href && !mobileMenuOpen;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`mobile-bottom-nav-item ${isActive ? "is-active" : ""}`}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => {
+                if (pathname !== item.href) {
+                  setPendingPath(item.href);
+                }
+                setMobileMenuOpen(false);
+              }}
+            >
+              <span className="mobile-bottom-nav-icon">
+                <NavIcon name={item.icon} />
+              </span>
+              <span className="mobile-bottom-nav-label">{item.label}</span>
+            </Link>
+          );
+        })}
+
+        <button
+          type="button"
+          className={`mobile-bottom-nav-item ${
+            mobileMenuOpen || isSecondaryRoute ? "is-active" : ""
+          }`}
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-label="Abrir menu completo"
+          aria-expanded={mobileMenuOpen}
+        >
+          <span className="mobile-bottom-nav-icon">
+            <NavIcon name="menu" />
+          </span>
+          <span className="mobile-bottom-nav-label">Menu</span>
+        </button>
+      </nav>
 
       <GlobalSearchModal
         open={searchOpen}

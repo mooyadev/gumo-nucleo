@@ -210,6 +210,15 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
     }
   }, [messages, loading, open]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const copyReply = async (idx, text) => {
@@ -313,8 +322,7 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
             )}
             <button
               type="button"
-              className="icon-btn"
-              style={{ width: 34, height: 34, padding: 0 }}
+              className="icon-btn ai-drawer-close-btn"
               onClick={onClose}
               aria-label="Fechar Gumô IA"
             >
@@ -390,8 +398,7 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
                         </span>
                         <button
                           type="button"
-                          className="btn btn-sm"
-                          style={{ height: 24, padding: "0 8px", fontSize: 11 }}
+                          className="btn btn-sm ai-copy-btn"
                           onClick={() => copyReply(idx, msg.text)}
                         >
                           {copiedIndex === idx ? "Copiado ✓" : "Copiar"}
@@ -427,6 +434,8 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
           <input
             type="text"
             className="input"
+            enterKeyHint="send"
+            autoComplete="off"
             placeholder={
               configured
                 ? "Pergunte sobre MRR, ideias, pilotos ou peça um prompt..."
