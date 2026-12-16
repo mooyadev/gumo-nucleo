@@ -1,9 +1,14 @@
-export function Symbol04A({ size = 32, className = "", monochrome = false }) {
+export function Symbol04A({
+  size = 32,
+  className = "",
+  monochrome = false,
+  accent = "#7C3AED",
+}) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 40 40"
+      viewBox="0 0 100 100"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
@@ -11,23 +16,23 @@ export function Symbol04A({ size = 32, className = "", monochrome = false }) {
     >
       {/* 04A Modular Engine — arco superior esquerdo */}
       <path
-        d="M3 18.2A15.2 15.2 0 0 1 18.2 3V10.2A8 8 0 0 0 10.2 18.2H3Z"
+        d="M 0 45.50 A 45.50 45.50 0 0 1 45.50 0 L 45.50 18.50 A 27.00 27.00 0 0 0 18.50 45.50 Z"
         fill="currentColor"
       />
-      {/* 04A Modular Engine — braço modular superior direito */}
+      {/* 04A Modular Engine — arco superior direito invertido */}
       <path
-        d="M21.8 3H33.4A3.6 3.6 0 0 1 37 6.6V10.2H21.8V3Z"
+        d="M 100 0 A 45.50 45.50 0 0 1 54.50 45.50 L 54.50 27.00 A 27.00 27.00 0 0 0 81.50 0 Z"
         fill="currentColor"
       />
       {/* 04A Modular Engine — arco inferior esquerdo */}
       <path
-        d="M18.2 37A15.2 15.2 0 0 1 3 21.8H10.2A8 8 0 0 0 18.2 29.8V37Z"
+        d="M 0 54.50 A 45.50 45.50 0 0 1 45.50 100 L 27.00 100 A 27.00 27.00 0 0 0 0 73.00 Z"
         fill="currentColor"
       />
-      {/* 04A Modular Engine — peça em L reta de 90° no canto inferior direito (#7C3AED) */}
+      {/* 04A Modular Engine — peça em L reta de 90° inferior direita (#7C3AED) */}
       <path
-        d="M21.8 21.8H37V37H29.8V29H21.8V21.8Z"
-        fill={monochrome ? "currentColor" : "#7C3AED"}
+        d="M 81.50 54.50 L 100 54.50 L 100 100 L 54.50 100 L 54.50 81.50 L 81.50 81.50 Z"
+        fill={monochrome ? "currentColor" : accent}
       />
     </svg>
   );
@@ -42,7 +47,7 @@ export function BrandLogoNucleo({
   return (
     <span className={`brand-logo-nucleo ${className}`.trim()}>
       <span className="brand-logo-tile" aria-hidden="true">
-        <Symbol04A size={Math.round(size * 0.72)} />
+        <Symbol04A size={Math.round(size * 0.64)} />
       </span>
       {!compact && (
         <span className="brand-wordmark-wrap">

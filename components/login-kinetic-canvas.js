@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// 4 peças oficiais do 04A (Modular Engine) no espaço canônico 40x40
+// 4 peças oficiais exatas do 04A (Modular Engine) no sistema de coordenadas 0..100
 const PIECES_04A = [
   {
     id: "tl-arc",
@@ -10,29 +10,27 @@ const PIECES_04A = [
     delay: 0.0,
     entryX: -26,
     entryY: -22,
-    draw(ctx) {
-      // Arco superior esquerdo (centro 18.2, 18.2; R=15.2; r=8.0)
+    path: "M 0 45.50 A 45.50 45.50 0 0 1 45.50 0 L 45.50 18.50 A 27.00 27.00 0 0 0 18.50 45.50 Z",
+    drawFallback(ctx) {
       ctx.beginPath();
-      ctx.arc(18.2, 18.2, 15.2, Math.PI, Math.PI * 1.5, false);
-      ctx.lineTo(18.2, 10.2);
-      ctx.arc(18.2, 18.2, 8.0, Math.PI * 1.5, Math.PI, true);
+      ctx.arc(45.5, 45.5, 45.5, Math.PI, Math.PI * 1.5, false);
+      ctx.lineTo(45.5, 18.5);
+      ctx.arc(45.5, 45.5, 27.0, Math.PI * 1.5, Math.PI, true);
       ctx.closePath();
     },
   },
   {
-    id: "tr-arm",
+    id: "tr-inverted-arc",
     accent: false,
     delay: 0.14,
     entryX: 28,
-    entryY: -18,
-    draw(ctx) {
-      // Braço modular superior direito (x: 21.8..37, y: 3..10.2, canto externo r=3.6)
+    entryY: -20,
+    path: "M 100 0 A 45.50 45.50 0 0 1 54.50 45.50 L 54.50 27.00 A 27.00 27.00 0 0 0 81.50 0 Z",
+    drawFallback(ctx) {
       ctx.beginPath();
-      ctx.moveTo(21.8, 3);
-      ctx.lineTo(33.4, 3);
-      ctx.arcTo(37, 3, 37, 6.6, 3.6);
-      ctx.lineTo(37, 10.2);
-      ctx.lineTo(21.8, 10.2);
+      ctx.arc(54.5, 0, 45.5, 0, Math.PI * 0.5, false);
+      ctx.lineTo(54.5, 27.0);
+      ctx.arc(54.5, 0, 27.0, Math.PI * 0.5, 0, true);
       ctx.closePath();
     },
   },
@@ -42,12 +40,12 @@ const PIECES_04A = [
     delay: 0.26,
     entryX: -26,
     entryY: 22,
-    draw(ctx) {
-      // Arco inferior esquerdo (centro 18.2, 21.8; R=15.2; r=8.0)
+    path: "M 0 54.50 A 45.50 45.50 0 0 1 45.50 100 L 27.00 100 A 27.00 27.00 0 0 0 0 73.00 Z",
+    drawFallback(ctx) {
       ctx.beginPath();
-      ctx.arc(18.2, 21.8, 15.2, Math.PI * 0.5, Math.PI, false);
-      ctx.lineTo(10.2, 21.8);
-      ctx.arc(18.2, 21.8, 8.0, Math.PI, Math.PI * 0.5, true);
+      ctx.arc(0, 100, 45.5, Math.PI * 1.5, Math.PI * 2, false);
+      ctx.lineTo(27.0, 100);
+      ctx.arc(0, 100, 27.0, Math.PI * 2, Math.PI * 1.5, true);
       ctx.closePath();
     },
   },
@@ -57,15 +55,15 @@ const PIECES_04A = [
     delay: 0.4,
     entryX: 26,
     entryY: 24,
-    draw(ctx) {
-      // Peça em L reta de 90° no canto inferior direito (#7C3AED)
+    path: "M 81.50 54.50 L 100 54.50 L 100 100 L 54.50 100 L 54.50 81.50 L 81.50 81.50 Z",
+    drawFallback(ctx) {
       ctx.beginPath();
-      ctx.moveTo(21.8, 21.8);
-      ctx.lineTo(37, 21.8);
-      ctx.lineTo(37, 37);
-      ctx.lineTo(29.8, 37);
-      ctx.lineTo(29.8, 29);
-      ctx.lineTo(21.8, 29);
+      ctx.moveTo(81.5, 54.5);
+      ctx.lineTo(100, 54.5);
+      ctx.lineTo(100, 100);
+      ctx.lineTo(54.5, 100);
+      ctx.lineTo(54.5, 81.5);
+      ctx.lineTo(81.5, 81.5);
       ctx.closePath();
     },
   },
@@ -93,6 +91,11 @@ export function LoginKineticCanvas() {
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const compiledPaths =
+      typeof Path2D !== "undefined"
+        ? PIECES_04A.map((piece) => new Path2D(piece.path))
+        : null;
 
     let width = 0;
     let height = 0;
@@ -184,8 +187,8 @@ export function LoginKineticCanvas() {
       }
 
       // Anel orbital ao redor do símbolo 04A
-      const markSize = Math.max(108, Math.min(156, Math.min(width, height) * 0.3));
-      const unitScale = markSize / 40;
+      const markSize = Math.max(104, Math.min(148, Math.min(width, height) * 0.28));
+      const unitScale = markSize / 100;
 
       const ringAlpha = Math.min(0.42, elapsed * 0.35);
       ctx.save();
@@ -193,11 +196,11 @@ export function LoginKineticCanvas() {
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 6]);
       ctx.beginPath();
-      ctx.arc(cx, cy, markSize * 0.78 + Math.sin(elapsed * 1.5) * 2.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, markSize * 0.82 + Math.sin(elapsed * 1.5) * 2.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Desenho das 4 peças oficiais do 04A (Modular Engine) com entrada cinética
+      // Desenho das 4 peças oficiais exatas da 04A (3 arcos brancos + L reto 90° em #7C3AED)
       for (let i = 0; i < PIECES_04A.length; i += 1) {
         const piece = PIECES_04A[i];
         const localT = Math.max(0, Math.min(1, (elapsed - piece.delay) / 0.62));
@@ -217,7 +220,7 @@ export function LoginKineticCanvas() {
         ctx.globalAlpha = alpha;
         ctx.translate(cx + shiftX, cy + shiftY);
         ctx.scale(pieceScale, pieceScale);
-        ctx.translate(-20, -20);
+        ctx.translate(-50, -50);
 
         if (piece.accent) {
           ctx.shadowColor = "rgba(124, 58, 237, 0.78)";
@@ -229,14 +232,23 @@ export function LoginKineticCanvas() {
           ctx.fillStyle = "#FFFFFF";
         }
 
-        piece.draw(ctx);
-        ctx.fill();
-
-        if (piece.accent) {
-          ctx.shadowBlur = 0;
-          ctx.strokeStyle = "rgba(6, 182, 212, 0.55)";
-          ctx.lineWidth = 0.45;
-          ctx.stroke();
+        if (compiledPaths) {
+          ctx.fill(compiledPaths[i]);
+          if (piece.accent) {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "rgba(6, 182, 212, 0.55)";
+            ctx.lineWidth = 1.1;
+            ctx.stroke(compiledPaths[i]);
+          }
+        } else {
+          piece.drawFallback(ctx);
+          ctx.fill();
+          if (piece.accent) {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "rgba(6, 182, 212, 0.55)";
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
         }
 
         ctx.restore();
