@@ -1068,7 +1068,7 @@ export function ClientsClient({
               <input
                 type="month"
                 className="input input-sm mono"
-                style={{ width: 150 }}
+                style={{ width: "auto" }}
                 value={batchMonth}
                 onChange={(e) => setBatchMonth(e.target.value)}
                 aria-label="Mês de referência do lote"
