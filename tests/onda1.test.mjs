@@ -188,3 +188,41 @@ test("compatibilidade D1: lib/db.js não usa PRAGMA e versiona schema via app_me
   assert.match(codeWithoutComments, /version:\s*"v1\.4\.0"/);
 });
 
+test("identidade 04A oficial e wrangler.jsonc keep_vars: valida os 4 paths exatos e keep_vars true", async () => {
+  const { readFileSync } = await import("node:fs");
+
+  const expectedPaths = [
+    "M 0 45.50 A 45.50 45.50 0 0 1 45.50 0 L 45.50 18.50 A 27.00 27.00 0 0 0 18.50 45.50 Z",
+    "M 100 0 A 45.50 45.50 0 0 1 54.50 45.50 L 54.50 27.00 A 27.00 27.00 0 0 0 81.50 0 Z",
+    "M 0 54.50 A 45.50 45.50 0 0 1 45.50 100 L 27.00 100 A 27.00 27.00 0 0 0 0 73.00 Z",
+    "M 81.50 54.50 L 100 54.50 L 100 100 L 54.50 100 L 54.50 81.50 L 81.50 81.50 Z",
+  ];
+
+  const brandFiles = [
+    "../components/brand-marks.js",
+    "../app/icon.svg",
+    "../public/favicon.svg",
+    "../components/login-kinetic-canvas.js",
+  ];
+
+  for (const relPath of brandFiles) {
+    const content = readFileSync(new URL(relPath, import.meta.url), "utf8");
+    for (const d of expectedPaths) {
+      assert.equal(
+        content.includes(d),
+        true,
+        `Path oficial 04A ausente em ${relPath}: ${d}`
+      );
+    }
+    assert.equal(content.includes("#7C3AED"), true, `Cor #7C3AED ausente em ${relPath}`);
+  }
+
+  const wranglerRaw = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").replace(
+    /^\s*\/\/.*$/gm,
+    ""
+  );
+  const wrangler = JSON.parse(wranglerRaw);
+  assert.equal(wrangler.keep_vars, true);
+});
+
+

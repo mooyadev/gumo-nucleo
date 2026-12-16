@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#09090F" />
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" stroke="#232436" stroke-width="1.5" />
-  <!-- 04A Modular Engine -->
-  <g transform="translate(12 12)">
-    <path d="M3 18.2A15.2 15.2 0 0 1 18.2 3V10.2A8 8 0 0 0 10.2 18.2H3Z" fill="#FFFFFF" />
-    <path d="M21.8 3H33.4A3.6 3.6 0 0 1 37 6.6V10.2H21.8V3Z" fill="#FFFFFF" />
-    <path d="M18.2 37A15.2 15.2 0 0 1 3 21.8H10.2A8 8 0 0 0 18.2 29.8V37Z" fill="#FFFFFF" />
-    <path d="M21.8 21.8H37V37H29.8V29H21.8V21.8Z" fill="#7C3AED" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <rect width="100" height="100" rx="22" fill="#09090F" />
+  <rect x="1.25" y="1.25" width="97.5" height="97.5" rx="20.75" stroke="#232436" stroke-width="2.5" />
+  <!-- 04A Modular Engine — geometria oficial -->
+  <g transform="translate(22,22) scale(0.56)">
+    <path d="M 0 45.50 A 45.50 45.50 0 0 1 45.50 0 L 45.50 18.50 A 27.00 27.00 0 0 0 18.50 45.50 Z" fill="#FFFFFF" />
+    <path d="M 100 0 A 45.50 45.50 0 0 1 54.50 45.50 L 54.50 27.00 A 27.00 27.00 0 0 0 81.50 0 Z" fill="#FFFFFF" />
+    <path d="M 0 54.50 A 45.50 45.50 0 0 1 45.50 100 L 27.00 100 A 27.00 27.00 0 0 0 0 73.00 Z" fill="#FFFFFF" />
+    <path d="M 81.50 54.50 L 100 54.50 L 100 100 L 54.50 100 L 54.50 81.50 L 81.50 81.50 Z" fill="#7C3AED" />
   </g>
 </svg>
