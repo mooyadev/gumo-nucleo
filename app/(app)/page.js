@@ -8,12 +8,15 @@ export const metadata = {
 };
 
 export default async function CockpitPage() {
-  const { products, infraCosts, dbReady, dbError } = await loadOperationalData();
+  const { products, infraCosts, mrrCents, activeClientsCount, dbReady, dbError } =
+    await loadOperationalData();
 
   return (
     <CockpitClient
       initialProducts={products}
       initialInfraCosts={infraCosts}
+      initialMrrCents={mrrCents}
+      activeClientsCount={activeClientsCount}
       dbReady={dbReady}
       dbError={dbError}
     />

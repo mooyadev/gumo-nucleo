@@ -408,7 +408,8 @@ test("Regressão Onda 2: zero PRAGMA em lib/db.js, SCHEMA_VERSION = 2 e badge On
     .replace(/^\s*\/\/.*$/gm, "");
 
   assert.equal(/\bPRAGMA\b/i.test(codeWithoutComments), false);
-  assert.match(codeWithoutComments, /export const SCHEMA_VERSION = 2;/);
+  const versionMatch = codeWithoutComments.match(/export const SCHEMA_VERSION = (\d+);/);
+  assert.ok(versionMatch && Number(versionMatch[1]) >= 2);
   assert.match(codeWithoutComments, /CREATE TABLE IF NOT EXISTS licenses/);
   assert.match(codeWithoutComments, /CREATE TABLE IF NOT EXISTS license_events/);
   assert.match(codeWithoutComments, /idx_licenses_product_slug/);
