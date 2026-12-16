@@ -373,7 +373,7 @@ test("2. Estúdio de Conteúdo: CRUD completo, transição de status e formatMus
   assert.equal(afterDelete.items.length, 1);
 });
 
-test("3. Regressão Onda 4: SCHEMA_VERSION = 4, zero PRAGMA, wrangler.jsonc sem r2_buckets hardcoded, sem badges Onda 4 e min-width month", () => {
+test("3. Regressão Onda 4: SCHEMA_VERSION = 4, zero PRAGMA, wrangler.jsonc com R2 ASSETS_BUCKET, sem badges Onda 4 e min-width month", () => {
   const repoRoot = fileURLToPath(new URL("../", import.meta.url));
   const dirsToScan = ["app", "lib", "components"];
   const allFiles = dirsToScan.flatMap((d) => walkJsFiles(join(repoRoot, d)));
@@ -410,7 +410,9 @@ test("3. Regressão Onda 4: SCHEMA_VERSION = 4, zero PRAGMA, wrangler.jsonc sem 
   const wrangler = JSON.parse(wranglerRaw);
   assert.equal(wrangler.keep_vars, true);
   assert.ok(wrangler.d1_databases?.[0]?.database_id);
-  assert.equal(wrangler.r2_buckets, undefined);
+  assert.deepEqual(wrangler.r2_buckets, [
+    { binding: "ASSETS_BUCKET", bucket_name: "gumo-nucleo-assets" },
+  ]);
 
   const cssSource = readFileSync(join(repoRoot, "app/globals.css"), "utf8");
   assert.match(cssSource, /input\[type="month"\][\s\S]*?min-width:\s*196px;/);

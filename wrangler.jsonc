@@ -32,5 +32,11 @@
       // (ou executando: npx wrangler d1 create gumo-nucleo-db)
       "database_id": "e42b6e9f-0541-4f2d-930b-b627af6bd33f"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ASSETS_BUCKET",
+      "bucket_name": "gumo-nucleo-assets"
+    }
   ]
 }
