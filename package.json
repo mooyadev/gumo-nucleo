@@ -1,0 +1,26 @@
+{
+  "name": "gumo-nucleo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gumô Núcleo — Central operacional interna exclusiva da Gumô Vibe Tech.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "cf:build": "opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "test": "node --test tests/onda1.test.mjs"
+  },
+  "dependencies": {
+    "@opennextjs/cloudflare": "^1.20.0",
+    "next": "^15.5.28",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
