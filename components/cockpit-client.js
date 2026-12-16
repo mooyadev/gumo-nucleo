@@ -59,6 +59,8 @@ function formatCheckedAt(isoString) {
 export function CockpitClient({
   initialProducts = [],
   initialInfraCosts = [],
+  initialMrrCents = 0,
+  activeClientsCount = 0,
   dbReady = true,
   dbError = null,
 }) {
@@ -67,8 +69,9 @@ export function CockpitClient({
   const [uptimeFeedback, setUptimeFeedback] = useState("");
   const [copiedId, setCopiedId] = useState("");
 
-  // MRR Ativo começa em R$ 0,00 na Onda 1 (será alimentado pelo módulo Clientes & MRR na Onda 3)
-  const mrrCents = 0;
+  const mrrCents = Number.isFinite(Number(initialMrrCents))
+    ? Math.max(0, Math.round(Number(initialMrrCents)))
+    : 0;
   const infraMonthlyCents = calculateMonthlyInfraCents(initialInfraCosts);
   const netProfitCents = calculateNetProfitCents(mrrCents, infraMonthlyCents);
   const health = calculateProductHealthSummary(products);
@@ -164,10 +167,17 @@ export function CockpitClient({
         <article className="kpi-card" style={{ "--kpi-accent": "#7C3AED" }}>
           <div className="kpi-label">
             <span>MRR Ativo</span>
-            <span className="pill mono">Onda 3</span>
+            <span className="pill mono">
+              {activeClientsCount} {activeClientsCount === 1 ? "ativo" : "ativos"}
+            </span>
           </div>
           <div className="kpi-value mono">{formatBRLFromCents(mrrCents)}</div>
-          <div className="kpi-meta">Base pronta · integrado a Clientes &amp; MRR na Onda 3</div>
+          <div className="kpi-meta">
+            Soma real de clientes ativos (mensal + anual ÷ 12) ·{" "}
+            <Link href="/clientes" style={{ color: "var(--accent)", fontWeight: 600 }}>
+              Abrir carteira →
+            </Link>
+          </div>
         </article>
 
         <article className="kpi-card" style={{ "--kpi-accent": "#06B6D4" }}>
@@ -188,9 +198,7 @@ export function CockpitClient({
             <span className="pill mono">MRR − Infra</span>
           </div>
           <div
-            className={`kpi-value mono ${
-              netProfitCents > 0 ? "is-positive" : netProfitCents < 0 ? "is-negative" : ""
-            }`}
+            className={`kpi-value mono ${netProfitCents >= 0 ? "is-positive" : "is-negative"}`}
           >
             {formatBRLFromCents(netProfitCents)}
           </div>
