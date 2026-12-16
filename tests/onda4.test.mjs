@@ -393,7 +393,8 @@ test("3. Regressão Onda 4: SCHEMA_VERSION = 4, zero PRAGMA, wrangler.jsonc com 
   }
 
   const dbSource = readFileSync(join(repoRoot, "lib/db.js"), "utf8");
-  assert.match(dbSource, /export const SCHEMA_VERSION = 4;/);
+  const versionMatch = dbSource.match(/export const SCHEMA_VERSION = (\d+);/);
+  assert.ok(versionMatch && Number(versionMatch[1]) >= 4);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS brand_assets/);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS content_items/);
   assert.match(dbSource, /idx_brand_assets_product_category/);

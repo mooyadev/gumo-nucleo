@@ -741,7 +741,7 @@ export function ContentClient({
                     rows={5}
                     value={form.caption}
                     onChange={(e) => setForm({ ...form, caption: e.target.value })}
-                    placeholder="Slide 1: Problema real...\nSlide 2: Como o produto resolve...\nSlide 3: Demonstração..."
+                    placeholder={"Slide 1: Problema real...\nSlide 2: Como o produto resolve...\nSlide 3: Demonstração..."}
                   />
                 </div>
                 <div className="field" style={{ gridColumn: "1 / -1" }}>
