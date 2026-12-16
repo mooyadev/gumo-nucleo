@@ -493,9 +493,12 @@ textarea:focus-visible {
    ============================================================================ */
 .app-shell {
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
   display: flex;
   background: var(--bg);
   color: var(--text);
+  overflow-x: clip;
 }
 
 .sidebar {
@@ -715,10 +718,14 @@ textarea:focus-visible {
 }
 
 /* Main Column */
+.main-wrap,
 .app-main-column {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  width: calc(100% - var(--sidebar-width));
+  max-width: calc(100% - var(--sidebar-width));
   margin-left: var(--sidebar-width);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -728,6 +735,10 @@ textarea:focus-visible {
   position: sticky;
   top: 0;
   z-index: 30;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   height: var(--topbar-height);
   padding: 0 24px;
   background: color-mix(in srgb, var(--bg) 86%, transparent);
@@ -737,14 +748,16 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
 .topbar-left {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 .mobile-menu-btn {
@@ -765,16 +778,20 @@ textarea:focus-visible {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .topbar-section-tag {
   font-family: var(--font-mono), monospace;
   font-size: 11px;
   color: var(--text-tertiary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .topbar-sep {
   color: var(--border-strong);
+  flex-shrink: 0;
 }
 
 .topbar-page-title {
@@ -786,10 +803,16 @@ textarea:focus-visible {
   text-overflow: ellipsis;
 }
 
+.topbar-actions,
 .topbar-right {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .search-trigger {
@@ -803,6 +826,9 @@ textarea:focus-visible {
   background: var(--surface);
   color: var(--text-secondary);
   font-size: 13px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -832,6 +858,9 @@ textarea:focus-visible {
   border: 1px solid var(--accent-border);
   background: var(--surface);
   color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
@@ -865,6 +894,8 @@ textarea:focus-visible {
 .app-content {
   width: 100%;
   max-width: 1320px;
+  min-width: 0;
+  box-sizing: border-box;
   margin: 0 auto;
   padding: 28px 24px 56px;
   flex: 1;
@@ -903,9 +934,11 @@ textarea:focus-visible {
     pointer-events: auto;
   }
 
+  .main-wrap,
   .app-main-column {
     margin-left: 0;
     width: 100%;
+    max-width: 100%;
   }
 
   .mobile-menu-btn {
@@ -913,7 +946,23 @@ textarea:focus-visible {
   }
 
   .topbar {
-    padding: 0 14px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .topbar-actions,
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .search-trigger {
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .ai-trigger-btn {
+    padding: 0 10px;
+    gap: 6px;
   }
 
   .topbar-section-tag,
@@ -924,6 +973,20 @@ textarea:focus-visible {
 
   .app-content {
     padding: 20px 14px 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar-page-title {
+    font-size: 13.5px;
+  }
+
+  .search-trigger .kbd-badge {
+    display: none;
+  }
+
+  .ai-trigger-btn {
+    padding: 0 9px;
   }
 }
 

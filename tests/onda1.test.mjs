@@ -169,3 +169,22 @@ test("cálculo de lucro líquido real (MRR - Infra), resumo de saúde e validaç
   assert.equal(isSafeHttpsUrl("https://127.0.0.1/health"), false);
   assert.equal(isSafeHttpsUrl("https://169.254.169.254/latest"), false);
 });
+
+test("compatibilidade D1: lib/db.js não usa PRAGMA e versiona schema via app_meta com seed Gumô Flow v1.4.0", async () => {
+  const { readFileSync } = await import("node:fs");
+  const dbSource = readFileSync(new URL("../lib/db.js", import.meta.url), "utf8");
+  const codeWithoutComments = dbSource
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+
+  assert.equal(/\bPRAGMA\b/i.test(codeWithoutComments), false);
+  assert.match(codeWithoutComments, /CREATE TABLE IF NOT EXISTS app_meta/);
+  assert.match(codeWithoutComments, /SELECT value FROM app_meta WHERE key = 'schema_version'/);
+  assert.match(
+    codeWithoutComments,
+    /INSERT OR REPLACE INTO app_meta \(key, value\) VALUES \('schema_version', \?\)/
+  );
+  assert.match(codeWithoutComments, /repo:\s*"mooyadev\/gumoflow"/);
+  assert.match(codeWithoutComments, /version:\s*"v1\.4\.0"/);
+});
+

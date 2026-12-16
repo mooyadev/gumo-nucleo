@@ -3,24 +3,30 @@ export function Symbol04A({ size = 32, className = "", monochrome = false }) {
     <svg
       width={size}
       height={size}
-      viewBox="0 0 36 36"
+      viewBox="0 0 40 40"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       aria-hidden="true"
     >
-      {/* Peça superior esquerda com raio arquitetônico */}
+      {/* 04A Modular Engine — arco superior esquerdo */}
       <path
-        d="M3 10.5C3 6.35786 6.35786 3 10.5 3H16V16H3V10.5Z"
+        d="M3 18.2A15.2 15.2 0 0 1 18.2 3V10.2A8 8 0 0 0 10.2 18.2H3Z"
         fill="currentColor"
       />
-      {/* Peça superior direita */}
-      <rect x="20" y="3" width="13" height="13" rx="3" fill="currentColor" />
-      {/* Peça inferior esquerda */}
-      <rect x="3" y="20" width="13" height="13" rx="3" fill="currentColor" />
-      {/* Peça inferior direita — núcleo Violeta Royal #7C3AED */}
+      {/* 04A Modular Engine — braço modular superior direito */}
       <path
-        d="M20 20H33V25.5C33 29.6421 29.6421 33 25.5 33H20V20Z"
+        d="M21.8 3H33.4A3.6 3.6 0 0 1 37 6.6V10.2H21.8V3Z"
+        fill="currentColor"
+      />
+      {/* 04A Modular Engine — arco inferior esquerdo */}
+      <path
+        d="M18.2 37A15.2 15.2 0 0 1 3 21.8H10.2A8 8 0 0 0 18.2 29.8V37Z"
+        fill="currentColor"
+      />
+      {/* 04A Modular Engine — peça em L reta de 90° no canto inferior direito (#7C3AED) */}
+      <path
+        d="M21.8 21.8H37V37H29.8V29H21.8V21.8Z"
         fill={monochrome ? "currentColor" : "#7C3AED"}
       />
     </svg>
@@ -36,7 +42,7 @@ export function BrandLogoNucleo({
   return (
     <span className={`brand-logo-nucleo ${className}`.trim()}>
       <span className="brand-logo-tile" aria-hidden="true">
-        <Symbol04A size={Math.round(size * 0.68)} />
+        <Symbol04A size={Math.round(size * 0.72)} />
       </span>
       {!compact && (
         <span className="brand-wordmark-wrap">

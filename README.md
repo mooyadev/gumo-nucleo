@@ -9,7 +9,7 @@ Central operacional interna e exclusiva do fundador da **Gumô Vibe Tech**, cons
 - **Autenticação Exclusiva:** Google OAuth 2.0 leve (`/api/auth/google`, `/api/auth/google/callback`, `/api/auth/logout`) com allowlist estrita (`ALLOWED_EMAILS`, padrão `gumovibetech@gmail.com`) e cookie `HttpOnly` assinado via **HMAC-SHA256** (Web Crypto API).
 - **Login 50/50:** Coluna esquerda `#12131F` com botão Google + coluna direita `#09090F` com `<canvas>` 60fps dot-matrix cinético e símbolo **04A** animado (clique para repetir).
 - **Shell & Produtividade:** Sidebar responsiva (drawer oculto no mobile `<= 900px`), estado otimista `pendingPath`, skeleton Paleta H2 (`app/(app)/loading.js`), Busca Global (`⌘K`) e drawer contextual **Gumô IA**.
-- **D1 & Cockpit Executivo:** Migrações idempotentes automáticas em `lib/db.js` (`PRAGMA user_version` + cache por isolate), 4 KPIs reais, monitoramento de uptime (`POST /api/uptime/check` com timeout de 5s) e CRUD completo em `/infra`.
+- **D1 & Cockpit Executivo:** Migrações idempotentes automáticas em `lib/db.js` (tabela `app_meta` + cache por isolate), 4 KPIs reais, monitoramento de uptime (`POST /api/uptime/check` com timeout de 5s) e CRUD completo em `/infra`.
 
 ## Configuração Cloudflare Workers & D1
 
