@@ -1,13 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BrandIconGumoIA } from "@/components/brand-marks";
 import { getRouteMeta } from "@/lib/navigation";
 
-const CONTEXT_PROMPTS = [
-  "Resuma a saúde operacional dos produtos ativos agora.",
-  "Quais custos de infra mais pesam no meu resultado mensal?",
-  "Crie um checklist rápido de deploy da Onda 1 no Cloudflare Workers.",
+const QUICK_CHIPS = [
+  {
+    label: "Resumo executivo",
+    prompt:
+      "Faça um resumo executivo direto do estado atual da Gumô Vibe Tech com base nos números reais do D1 (MRR, custo de infra, lucro líquido, clientes, licenças, ideias, feedbacks e pautas).",
+  },
+  {
+    label: "Priorizar ideias",
+    prompt:
+      "Analise o Córtex de Ideias atual e recomende as 3 prioridades imediatas considerando Impacto × Esforço e foco em receita recorrente.",
+  },
+  {
+    label: "Feedbacks críticos",
+    prompt:
+      "Liste os feedbacks de pilotos abertos mais críticos/urgentes e sugira o próximo prompt pronto para eu colar no Antigravity Remote.",
+  },
+  {
+    label: "Criar pauta pro Muse",
+    prompt:
+      "Sugira uma pauta editorial de alto impacto no padrão v2.7 pronta para colar no Muse (com produto, cor oficial, canal, formato, gancho, roteiro e CTA).",
+  },
 ];
 
 export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
@@ -15,57 +32,106 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [configured, setConfigured] = useState(Boolean(hasGeminiKey));
+  const [modelName, setModelName] = useState("gemini-4-hydrogen");
+  const [copiedIndex, setCopiedIndex] = useState(-1);
+  const messagesEndRef = useRef(null);
   const routeMeta = getRouteMeta(pathname);
 
   useEffect(() => {
+    setConfigured(Boolean(hasGeminiKey));
+  }, [hasGeminiKey]);
+
+  useEffect(() => {
     if (!open) return undefined;
+
+    let cancelled = false;
+    fetch("/api/ai/chat", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data.configured === "boolean") {
+          setConfigured(data.configured);
+          if (data.model) setModelName(data.model);
+        }
+      })
+      .catch(() => {
+        // mantém status atual vindo do SSR
+      });
+
     const onKeyDown = (event) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (open && messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [messages, loading, open]);
 
   if (!open) return null;
 
+  const copyReply = async (idx, text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIndex(idx);
+      setTimeout(() => {
+        setCopiedIndex((prev) => (prev === idx ? -1 : prev));
+      }, 1800);
+    } catch {
+      // ignora erro de permissão de clipboard
+    }
+  };
+
   const sendMessage = async (textOverride) => {
-    const prompt = String(textOverride ?? input).trim();
-    if (!prompt || loading) return;
+    const messageText = String(textOverride ?? input).trim();
+    if (!messageText || loading) return;
+
+    const historySnapshot = messages.slice(-12).map((m) => ({
+      role: m.role,
+      text: m.text,
+    }));
 
     setInput("");
     setError("");
-    const userMsg = { role: "user", text: prompt };
-    setMessages((prev) => [...prev, userMsg]);
-
-    if (!hasGeminiKey) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          text: "A chave GEMINI_API_KEY ainda não está configurada neste Worker. Adicione o secret na Cloudflare (wrangler secret put GEMINI_API_KEY) ou em .dev.vars para ativar respostas ao vivo da Gumô IA.",
-        },
-      ]);
-      return;
-    }
-
+    setMessages((prev) => [...prev, { role: "user", text: messageText }]);
     setLoading(true);
+
     try {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt,
+          message: messageText,
+          history: historySnapshot,
           contextRoute: pathname,
           contextTitle: routeMeta.label,
         }),
       });
       const data = await res.json();
+
+      if (typeof data?.configured === "boolean") {
+        setConfigured(data.configured);
+      }
+      if (data?.model) {
+        setModelName(data.model);
+      }
+
       if (!res.ok) {
         setError(data?.error || "Não foi possível obter resposta da Gumô IA.");
       } else {
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", text: data.reply || "Sem resposta retornada." },
+          {
+            role: "assistant",
+            text: data.reply || "Sem resposta retornada.",
+            model: data.model || modelName,
+          },
         ]);
       }
     } catch {
@@ -85,61 +151,86 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
         aria-label="Drawer contextual Gumô IA"
       >
         <div className="ai-drawer-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <BrandIconGumoIA size={26} />
-            <span className="pill mono">{routeMeta.label}</span>
+            <span
+              className={`pill mono ${configured ? "pill-success" : "pill-warning"}`}
+              style={{ fontSize: 11 }}
+            >
+              <span className="pill-dot" />
+              {configured ? "Gemini Conectado" : "Chave API pendente"}
+            </span>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            style={{ width: 34, height: 34, padding: 0 }}
-            onClick={onClose}
-            aria-label="Fechar Gumô IA"
-          >
-            ✕
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setMessages([]);
+                  setError("");
+                }}
+                title="Limpar conversa desta sessão"
+              >
+                Limpar
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-btn"
+              style={{ width: 34, height: 34, padding: 0 }}
+              onClick={onClose}
+              aria-label="Fechar Gumô IA"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         <div className="ai-drawer-body">
-          {!hasGeminiKey ? (
+          {!configured ? (
             <div className="ai-notice-card">
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <strong>GEMINI_API_KEY não configurada</strong>
-                <span className="pill pill-warning mono">Standby</span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <strong>GEMINI_API_KEY pendente</strong>
+                <span className="pill pill-warning mono">Chave API pendente</span>
               </div>
               <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-                O drawer contextual da <strong>Gumô IA</strong> já está integrado ao Cockpit. Para
-                ativar respostas em tempo real com Gemini, configure o secret no Cloudflare
-                Workers ou em <code>.dev.vars</code>:
+                O co-piloto executivo <strong>Gumô IA</strong> já lê seu snapshot real do D1. Para
+                ativar respostas ao vivo ({modelName}), configure o secret no Cloudflare Workers ou
+                em <code>.dev.vars</code>:
               </p>
               <div className="ai-code-block">npx wrangler secret put GEMINI_API_KEY</div>
             </div>
           ) : (
             <div className="ai-notice-card">
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <strong>Gumô IA conectada</strong>
-                <span className="pill pill-success mono">Ativa</span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <strong>Co-piloto Executivo Ativo</strong>
+                <span className="pill pill-cyan mono" style={{ fontSize: 11 }}>
+                  {modelName}
+                </span>
               </div>
               <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-                Assistente contextual ciente da rota atual (<strong>{routeMeta.label}</strong>) e
-                dos dados operacionais do D1.
+                Conectado ao snapshot read-only do D1 (MRR, infra, clientes, licenças,{" "}
+                <code>/conteudo</code>, Córtex e pilotos). Tela atual:{" "}
+                <strong>{routeMeta.label}</strong>.
               </p>
             </div>
           )}
 
           <div>
             <div className="sidebar-section-title" style={{ paddingLeft: 0 }}>
-              Sugestões rápidas
+              Atalhos rápidos
             </div>
             <div className="ai-prompt-chips">
-              {CONTEXT_PROMPTS.map((suggestion) => (
+              {QUICK_CHIPS.map((chip) => (
                 <button
-                  key={suggestion}
+                  key={chip.label}
                   type="button"
                   className="ai-chip"
-                  onClick={() => sendMessage(suggestion)}
+                  disabled={loading}
+                  onClick={() => sendMessage(chip.prompt)}
                 >
-                  {suggestion}
+                  {chip.label}
                 </button>
               ))}
             </div>
@@ -152,9 +243,30 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
                   key={`${msg.role}-${idx}`}
                   className={`ai-bubble ${msg.role === "user" ? "is-user" : "is-assistant"}`}
                 >
-                  {msg.text}
+                  <div>{msg.text}</div>
+                  {msg.role === "assistant" && (
+                    <div className="ai-bubble-actions">
+                      <span className="mono" style={{ fontSize: 10.5, color: "var(--text-tertiary)" }}>
+                        {msg.model || modelName}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ height: 24, padding: "0 8px", fontSize: 11 }}
+                        onClick={() => copyReply(idx, msg.text)}
+                      >
+                        {copiedIndex === idx ? "Copiado ✓" : "Copiar"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
+              {loading && (
+                <div className="ai-bubble is-assistant" style={{ opacity: 0.78 }}>
+                  Analisando snapshot do D1...
+                </div>
+              )}
+              <div ref={messagesEndRef} />
             </div>
           )}
 
@@ -176,8 +288,8 @@ export function GumoIADrawer({ open, onClose, pathname, hasGeminiKey }) {
             type="text"
             className="input"
             placeholder={
-              hasGeminiKey
-                ? "Pergunte algo para a Gumô IA..."
+              configured
+                ? "Pergunte sobre MRR, ideias, pilotos ou peça um prompt..."
                 : "Teste o fluxo ou configure GEMINI_API_KEY..."
             }
             value={input}

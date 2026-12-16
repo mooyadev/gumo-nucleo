@@ -1,27 +1,22 @@
 import { NextResponse } from "next/server";
-import { getAuthConfig, getUser } from "@/lib/auth";
-import { loadOperationalData } from "@/lib/db";
-import {
-  calculateMonthlyInfraCents,
-  calculateProductHealthSummary,
-  formatBRLFromCents,
-} from "@/lib/metrics";
+import { getUser } from "@/lib/auth";
+import { runGumoIAChat } from "@/lib/gumo-ia";
+import { getGeminiRuntimeStatus, getOnda5Context } from "@/lib/onda5-server";
 
-export async function POST(request) {
+export async function GET() {
   const user = await getUser();
   if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const config = await getAuthConfig();
-  if (!config.geminiApiKey) {
-    return NextResponse.json(
-      {
-        error:
-          "GEMINI_API_KEY não configurada. Adicione o secret com `npx wrangler secret put GEMINI_API_KEY` para habilitar a Gumô IA.",
-      },
-      { status: 503 }
-    );
+  const status = await getGeminiRuntimeStatus();
+  return NextResponse.json(status);
+}
+
+export async function POST(request) {
+  const user = await getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
   let body;
@@ -31,63 +26,46 @@ export async function POST(request) {
     return NextResponse.json({ error: "Payload JSON inválido." }, { status: 400 });
   }
 
-  const prompt = String(body?.prompt || "").trim().slice(0, 2000);
-  if (!prompt) {
-    return NextResponse.json({ error: "Envie uma pergunta para a Gumô IA." }, { status: 400 });
-  }
-
+  const message = String(body?.message ?? body?.prompt ?? "").trim();
+  const history = Array.isArray(body?.history) ? body.history : [];
   const contextRoute = String(body?.contextRoute || "/");
   const contextTitle = String(body?.contextTitle || "Cockpit");
-  const operational = await loadOperationalData();
-  const monthlyInfra = calculateMonthlyInfraCents(operational.infraCosts);
-  const health = calculateProductHealthSummary(operational.products);
 
-  const systemContext = [
-    "Você é a Gumô IA, assistente interna exclusiva do fundador da Gumô Vibe Tech no Gumô Núcleo.",
-    "Responda em português do Brasil, de forma objetiva, executiva e técnica.",
-    `Tela atual: ${contextTitle} (${contextRoute}).`,
-    `Produtos cadastrados: ${health.totalCount} (online: ${health.onlineCount}, monitorados: ${health.monitoredCount}).`,
-    `Custo mensal de infra ativo: ${formatBRLFromCents(monthlyInfra)}.`,
-  ].join("\n");
+  const { db, cfEnv } = await getOnda5Context();
+  const result = await runGumoIAChat({
+    message,
+    history,
+    db,
+    env: {
+      GEMINI_API_KEY: cfEnv?.GEMINI_API_KEY ?? process.env?.GEMINI_API_KEY ?? "",
+      GEMINI_MODEL: cfEnv?.GEMINI_MODEL ?? process.env?.GEMINI_MODEL ?? "",
+    },
+    contextRoute,
+    contextTitle,
+  });
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      config.geminiApiKey
-    )}`;
-
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: `${systemContext}\n\nSolicitação do fundador:\n${prompt}` }],
-          },
-        ],
-      }),
+  if (!result.configured) {
+    return NextResponse.json({
+      reply: result.reply,
+      model: result.model,
+      configured: false,
     });
+  }
 
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: `Gemini API retornou HTTP ${res.status}. Verifique sua GEMINI_API_KEY.` },
-        { status: 502 }
-      );
-    }
-
-    const data = await res.json();
-    const reply =
-      data?.candidates?.[0]?.content?.parts
-        ?.map((part) => part?.text || "")
-        .join("")
-        .trim() || "Não houve conteúdo textual retornado pelo modelo.";
-
-    return NextResponse.json({ reply });
-  } catch {
+  if (result.error) {
     return NextResponse.json(
-      { error: "Tempo limite ou falha ao conectar à API do Gemini." },
-      { status: 504 }
+      {
+        error: result.error,
+        model: result.model,
+        configured: result.configured,
+      },
+      { status: result.statusCode || 502 }
     );
   }
+
+  return NextResponse.json({
+    reply: result.reply,
+    model: result.model,
+    configured: true,
+  });
 }
