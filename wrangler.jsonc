@@ -29,7 +29,7 @@
       "database_name": "gumo-nucleo-db",
       // Substitua pelo UUID gerado ao criar o banco D1 no painel da Cloudflare
       // (ou executando: npx wrangler d1 create gumo-nucleo-db)
-      "database_id": "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
+      "database_id": "e42b6e9f-0541-4f2d-930b-b627af6bd33f"
     }
   ]
 }
