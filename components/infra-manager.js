@@ -27,15 +27,43 @@ const EMPTY_COST = {
   status: "ativo",
 };
 
+function formatShortDateTime(iso) {
+  if (!iso) return "—";
+  try {
+    return new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return String(iso);
+  }
+}
+
 export function InfraManager({
   initialProducts = [],
   initialInfraCosts = [],
+  initialGovernance = {
+    rows: [],
+    summary: { total: 0, syncedCount: 0, driftCount: 0, noSyncCount: 0, failingGuardrailsCount: 0 },
+  },
+  initialAiTelemetry = {
+    monthKey: "",
+    items: [],
+    totalMessagesUsed: 0,
+    totalTenants: 0,
+    alertCount: 0,
+    alertTenants: [],
+  },
   dbReady = true,
   dbError = null,
 }) {
   const [activeTab, setActiveTab] = useState("products");
   const [products, setProducts] = useState(initialProducts);
   const [infraCosts, setInfraCosts] = useState(initialInfraCosts);
+  const [governance, setGovernance] = useState(initialGovernance);
+  const [aiTelemetry, setAiTelemetry] = useState(initialAiTelemetry);
 
   const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
   const [newCost, setNewCost] = useState(EMPTY_COST);
@@ -45,11 +73,80 @@ export function InfraManager({
   const [editCostForm, setEditCostForm] = useState(null);
 
   const [busy, setBusy] = useState(false);
+  const [syncingFlowAi, setSyncingFlowAi] = useState(false);
+  const [checkingHealth, setCheckingHealth] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
   const monthlyInfraCents = calculateMonthlyInfraCents(infraCosts);
 
   const notify = (type, text) => setFeedback({ type, text });
+
+  const refreshGovernance = async () => {
+    try {
+      const res = await fetch("/api/governance/ai-usage", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.governance) setGovernance(data.governance);
+      if (data?.telemetry) setAiTelemetry(data.telemetry);
+    } catch {
+      // mantém estado atual
+    }
+  };
+
+  const handleSyncFlowAiUsage = async () => {
+    if (syncingFlowAi) return;
+    setSyncingFlowAi(true);
+    notify("", "");
+    try {
+      const res = await fetch("/api/governance/ai-usage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ monthKey: aiTelemetry?.monthKey || "" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("danger", data?.error || "Não foi possível sincronizar o uso da Gumô IA no Flow.");
+      } else {
+        if (data?.telemetry) setAiTelemetry(data.telemetry);
+        notify(
+          "info",
+          `Consumo Gumô IA sincronizado (${data.syncedCount} empresa(s) no mês ${data.monthKey}).`
+        );
+      }
+    } catch {
+      notify("danger", "Falha de rede ao sincronizar telemetria IA do Gumô Flow.");
+    } finally {
+      setSyncingFlowAi(false);
+    }
+  };
+
+  const handleCheckHealthNow = async () => {
+    if (checkingHealth) return;
+    setCheckingHealth(true);
+    notify("", "");
+    try {
+      const res = await fetch("/api/uptime/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("danger", data?.error || "Erro ao verificar /api/health.");
+      } else {
+        if (Array.isArray(data?.products)) setProducts(data.products);
+        await refreshGovernance();
+        notify(
+          "info",
+          `Health verificado em ${data.checkedCount || 0} produto(s) · ${data.syncedVersionsCount || 0} versão(ões) live atualizada(s).`
+        );
+      }
+    } catch {
+      notify("danger", "Falha de rede ao verificar endpoints /api/health.");
+    } finally {
+      setCheckingHealth(false);
+    }
+  };
 
   /* ---- CRUD Produtos ---- */
   const handleCreateProduct = async (e) => {
@@ -294,6 +391,18 @@ export function InfraManager({
           onClick={() => setActiveTab("costs")}
         >
           Custos de Infra &amp; Domínios ({infraCosts.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "governance"}
+          className={`infra-tab ${activeTab === "governance" ? "is-active" : ""}`}
+          onClick={() => setActiveTab("governance")}
+        >
+          Docs &amp; Governança
+          {governance?.summary?.driftCount > 0
+            ? ` (${governance.summary.driftCount} drift)`
+            : ""}
         </button>
         <button
           type="button"
@@ -880,6 +989,362 @@ export function InfraManager({
               <div className="ai-code-block">npm run deploy</div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB 4: DOCS & GOVERNANÇA (IDP + TELEMETRIA GUMÔ IA) */}
+      {activeTab === "governance" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          {/* KPIs de Governança */}
+          <section className="kpi-grid" aria-label="Indicadores de governança e IA">
+            <article className="kpi-card" style={{ "--kpi-accent": "#10B981" }}>
+              <div className="kpi-label">
+                <span>Sincronizados</span>
+                <span className="pill pill-success mono">OK</span>
+              </div>
+              <div className="kpi-value mono">{governance?.summary?.syncedCount ?? 0}</div>
+              <div className="kpi-meta">Manifest GitHub igual ao /api/health em produção</div>
+            </article>
+
+            <article
+              className="kpi-card"
+              style={{
+                "--kpi-accent":
+                  (governance?.summary?.driftCount ?? 0) > 0 ? "#F59E0B" : "#10B981",
+              }}
+            >
+              <div className="kpi-label">
+                <span>Drift Detectado</span>
+                <span
+                  className={`pill mono ${
+                    (governance?.summary?.driftCount ?? 0) > 0 ? "pill-warning" : "pill-success"
+                  }`}
+                >
+                  {(governance?.summary?.driftCount ?? 0) > 0 ? "Atenção" : "Zero drift"}
+                </span>
+              </div>
+              <div className="kpi-value mono">{governance?.summary?.driftCount ?? 0}</div>
+              <div className="kpi-meta">
+                Divergência entre manifest_version (main) e live_version
+              </div>
+            </article>
+
+            <article className="kpi-card" style={{ "--kpi-accent": "#06B6D4" }}>
+              <div className="kpi-label">
+                <span>Consumo Gumô IA</span>
+                <span className="pill pill-cyan mono">{aiTelemetry?.monthKey || "Mês"}</span>
+              </div>
+              <div className="kpi-value mono">{aiTelemetry?.totalMessagesUsed ?? 0}</div>
+              <div className="kpi-meta">
+                Mensagens registradas em {aiTelemetry?.totalTenants ?? 0} empresa(s) cliente(s)
+              </div>
+            </article>
+
+            <article
+              className="kpi-card"
+              style={{
+                "--kpi-accent": (aiTelemetry?.alertCount ?? 0) > 0 ? "#D97706" : "#7C3AED",
+              }}
+            >
+              <div className="kpi-label">
+                <span>Alertas de Cota (&ge; 80%)</span>
+                <span
+                  className={`pill mono ${
+                    (aiTelemetry?.alertCount ?? 0) > 0 ? "pill-warning" : "pill-accent"
+                  }`}
+                >
+                  200 msgs/mês
+                </span>
+              </div>
+              <div className="kpi-value mono">{aiTelemetry?.alertCount ?? 0}</div>
+              <div className="kpi-meta">Clientes próximos do limite mensal da Gumô IA</div>
+            </article>
+          </section>
+
+          {/* Painel Semáforo de Drift & Documentação */}
+          <section className="card">
+            <div className="section-header" style={{ marginBottom: 14 }}>
+              <div>
+                <h2 className="section-title">Semáforo de Drift &amp; Documentação Viva</h2>
+                <p className="section-desc">
+                  Compara <code className="mono">manifest_version</code> (webhook{" "}
+                  <code className="mono">POST /api/registry/sync</code>) vs.{" "}
+                  <code className="mono">live_version</code> (<code className="mono">/api/health</code>)
+                  com links diretos para a documentação oficial no GitHub.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={checkingHealth || !dbReady}
+                onClick={handleCheckHealthNow}
+              >
+                {checkingHealth ? "Verificando /api/health..." : "Verificar /api/health agora"}
+              </button>
+            </div>
+
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Produto / Repositório</th>
+                    <th>Semáforo Drift</th>
+                    <th>Manifest vs. Live</th>
+                    <th>Guardrails CI</th>
+                    <th>Docs no GitHub</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(governance?.rows || []).map((row) => {
+                    const driftPillClass =
+                      row.drift_status === "synced"
+                        ? "pill-success"
+                        : row.drift_status === "drift"
+                        ? "pill-warning"
+                        : "";
+
+                    return (
+                      <tr key={row.product_id}>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span
+                              className="product-accent-dot"
+                              style={{ backgroundColor: row.accent || "#7C3AED" }}
+                            />
+                            <div>
+                              <div style={{ fontWeight: 600 }}>{row.name}</div>
+                              <div
+                                className="mono"
+                                style={{ fontSize: 11.5, color: "var(--text-secondary)" }}
+                              >
+                                {row.repo || row.slug}
+                                {row.commit_sha ? ` · ${String(row.commit_sha).slice(0, 7)}` : ""}
+                              </div>
+                              {row.changelog_excerpt && (
+                                <div
+                                  style={{
+                                    fontSize: 11.5,
+                                    color: "var(--text-tertiary)",
+                                    marginTop: 3,
+                                    maxWidth: 320,
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                  title={row.changelog_excerpt}
+                                >
+                                  {row.changelog_excerpt}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`pill ${driftPillClass}`}>
+                            <span className="pill-dot" />
+                            {row.drift_label}
+                          </span>
+                          {row.synced_at && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: "var(--text-tertiary)",
+                                marginTop: 4,
+                              }}
+                            >
+                              Sync: {formatShortDateTime(row.synced_at)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="mono" style={{ fontSize: 12.5 }}>
+                          <div>
+                            GitHub:{" "}
+                            <strong>{row.manifest_version || "—"}</strong>
+                          </div>
+                          <div style={{ color: "var(--text-secondary)", marginTop: 2 }}>
+                            Live: <strong>{row.live_version || "—"}</strong>
+                          </div>
+                        </td>
+                        <td>
+                          {row.guardrails_ok === true ? (
+                            <span className="pill pill-success">CI OK</span>
+                          ) : row.guardrails_ok === false ? (
+                            <span className="pill pill-danger">CI Falhou</span>
+                          ) : (
+                            <span className="pill">Não reportado</span>
+                          )}
+                        </td>
+                        <td>
+                          {row.docs?.architectureUrl ? (
+                            <div className="table-actions">
+                              <a
+                                href={row.docs.architectureUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-sm"
+                              >
+                                ARCHITECTURE.md
+                              </a>
+                              <a
+                                href={row.docs.changelogUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-sm"
+                              >
+                                CHANGELOG.md
+                              </a>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>
+                              Defina o repo (owner/repo)
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Bloco Consumo Gumô IA no Mês */}
+          <section className="card">
+            <div className="section-header" style={{ marginBottom: 14 }}>
+              <div>
+                <h2 className="section-title">
+                  Consumo Gumô IA no Mês ({aiTelemetry?.monthKey || "atual"})
+                </h2>
+                <p className="section-desc">
+                  Telemetria agregada por produto e empresa cliente (sem conteúdo de conversas).
+                  Alerta automático ao atingir <strong>&ge; 80%</strong> da cota mensal (
+                  <span className="mono">200 msgs/mês</span>).
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={syncingFlowAi || !dbReady}
+                onClick={handleSyncFlowAiUsage}
+              >
+                {syncingFlowAi ? "Sincronizando Flow..." : "Sincronizar uso do Flow"}
+              </button>
+            </div>
+
+            {(aiTelemetry?.alertCount ?? 0) > 0 && (
+              <div
+                className="alert-banner"
+                role="alert"
+                style={{
+                  borderColor: "rgba(217, 119, 6, 0.45)",
+                  background: "rgba(217, 119, 6, 0.12)",
+                  marginBottom: 16,
+                }}
+              >
+                <strong>Alerta de cota Gumô IA (&ge; 80%):</strong>{" "}
+                {aiTelemetry.alertTenants
+                  .map(
+                    (t) =>
+                      `${t.tenant_name} (${t.messages_used}/${t.messages_limit} msgs · ${t.usagePct}%)`
+                  )
+                  .join(" · ")}
+              </div>
+            )}
+
+            {(aiTelemetry?.items || []).length === 0 ? (
+              <div className="license-empty">
+                <p style={{ margin: 0 }}>
+                  Nenhum consumo mensal da Gumô IA registrado ainda. Clique em{" "}
+                  <strong>Sincronizar uso do Flow</strong> ou provisione um cliente do Gumô Flow em{" "}
+                  <code className="mono">/clientes</code>.
+                </p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Empresa Cliente</th>
+                      <th>Produto</th>
+                      <th>Mês</th>
+                      <th>Consumo / Cota</th>
+                      <th>Status</th>
+                      <th>Capturado em</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {aiTelemetry.items.map((item) => {
+                      const clampedPct = Math.min(100, Math.max(0, Number(item.usagePct || 0)));
+                      const barColor =
+                        clampedPct >= 100
+                          ? "#EF4444"
+                          : item.isAlert
+                          ? "#F59E0B"
+                          : "#06B6D4";
+                      const productName =
+                        products.find((p) => p.id === item.product_id)?.name || item.product_id;
+
+                      return (
+                        <tr key={item.id}>
+                          <td style={{ fontWeight: 600 }}>{item.tenant_name}</td>
+                          <td>
+                            <span className="pill">{productName}</span>
+                          </td>
+                          <td className="mono">{item.month_key}</td>
+                          <td style={{ minWidth: 200 }}>
+                            <div
+                              className="mono"
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                fontSize: 12,
+                                marginBottom: 4,
+                              }}
+                            >
+                              <span>
+                                {item.messages_used} / {item.messages_limit} msgs
+                              </span>
+                              <strong>{item.usagePct}%</strong>
+                            </div>
+                            <div
+                              style={{
+                                width: "100%",
+                                height: 6,
+                                borderRadius: 999,
+                                background: "rgba(148, 163, 184, 0.2)",
+                                overflow: "hidden",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: `${clampedPct}%`,
+                                  height: "100%",
+                                  borderRadius: 999,
+                                  backgroundColor: barColor,
+                                }}
+                              />
+                            </div>
+                          </td>
+                          <td>
+                            {clampedPct >= 100 ? (
+                              <span className="pill pill-danger">Limite atingido</span>
+                            ) : item.isAlert ? (
+                              <span className="pill pill-warning">Alerta &ge; 80%</span>
+                            ) : (
+                              <span className="pill pill-success">Normal</span>
+                            )}
+                          </td>
+                          <td className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                            {formatShortDateTime(item.captured_at)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </div>

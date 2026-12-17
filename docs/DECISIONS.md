@@ -53,3 +53,15 @@ Registro das principais decisões técnicas adotadas no **Gumô Núcleo** (`mooy
   - Expor `GET /api/health` no padrão da família Gumô (`{ status, product, version, domain, timestamp }`) sem expor qualquer dado interno.
   - Evoluir `POST /api/uptime/check` (`lib/health.js` + `recordProductUptime` em `lib/db.js`) para ler de forma limitada (máximo 8 KB) o corpo HTTP do `health_url` de cada produto, extrair `version` quando o JSON trouxer semver válida e sincronizar automaticamente a coluna `version` no D1 — mantendo fallback gracioso se o endpoint retornar HTML, texto ou JSON inválido.
 - **Consequências:** Catálogo do Cockpit sempre atualizado com a versão real em produção sem risco de estouro de memória no Worker ao sondar páginas HTML.
+
+---
+
+## ADR-007 — Portal Interno de Governança (IDP), Telemetria IA e Provisionamento 1-Clique (Bloco 3)
+
+- **Contexto:** Com múltiplos repositórios em produção e clientes usando o add-on Gumô IA no Gumô Flow, o fundador precisa enxergar drift de versão (GitHub `main` vs. `/api/health`), monitorar o consumo mensal de IA por empresa e provisionar vendas concluídas sem alternar manualmente entre telas.
+- **Decisão:**
+  - Introduzir Migration D1 v6 (`repo_registry_sync` e `ai_telemetry_snapshots`, zero `PRAGMA `).
+  - Expor `POST /api/registry/sync` autenticado via `Authorization: Bearer <REGISTRY_SYNC_TOKEN>` (comparação em tempo constante, *fail-closed*) e `POST /api/governance/ai-usage` para sincronizar telemetria agregada do Gumô Flow (`NUCLEO_SYNC_TOKEN`).
+  - Consolidar o semáforo de Drift e alertas de cota (`>= 80%`) na aba **Docs & Governança** de `/infra`, injetando ambos os snapshots na Gumô IA (`lib/gumo-ia.js`).
+  - Expor `POST /api/clients/[id]/provision` (`lib/provisioning-engine.js`) para emissão 1-clique de licença Ed25519 (Gumô Bid/Desktop) ou provisionamento de tenant + cota Gumô IA (Gumô Flow) diretamente a partir de `/clientes`.
+- **Consequências:** Visibilidade operacional e de custos IA em tempo real, governança orientada a dados na Gumô IA e redução do atrito entre fechamento de venda e entrega ao cliente.

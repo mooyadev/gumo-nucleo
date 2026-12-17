@@ -596,9 +596,10 @@ test("6. Regressão Onda 5: SCHEMA_VERSION = 5, zero PRAGMA, wrangler.jsonc inta
     );
   }
 
-  // Migration v5 em lib/db.js
+  // Migration v5+ em lib/db.js
   const dbSource = readFileSync(join(repoRoot, "lib/db.js"), "utf8");
-  assert.match(dbSource, /export const SCHEMA_VERSION = 5;/);
+  const versionMatch = dbSource.match(/export const SCHEMA_VERSION = (\d+);/);
+  assert.ok(versionMatch && Number(versionMatch[1]) >= 5);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS ideas/);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS pilot_feedbacks/);
   assert.match(dbSource, /CREATE TABLE IF NOT EXISTS competitors/);

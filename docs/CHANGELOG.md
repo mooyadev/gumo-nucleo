@@ -4,6 +4,24 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [1.1.0] — Bloco 3: Portal Interno de Governança (IDP), Telemetria Gumô IA e Fluxo Comercial 1-Clique
+
+### Adicionado
+- **Migration D1 v6 (`SCHEMA_VERSION = 6`, zero `PRAGMA `):** criadas as tabelas `repo_registry_sync` (`id`, `product_id`, `repo`, `manifest_version`, `live_version`, `commit_sha`, `changelog_excerpt`, `guardrails_ok`, `synced_at`) e `ai_telemetry_snapshots` (`id`, `product_id`, `tenant_name`, `month_key`, `messages_used`, `messages_limit`, `captured_at`).
+- **Webhook de Sync Automático (`POST /api/registry/sync`):** protegido por `Authorization: Bearer <REGISTRY_SYNC_TOKEN>` (fail-closed HTTP `401`), registra merges da `main` em `repo_registry_sync` e atualiza a versão/referência do produto correspondente em `products`.
+- **Nova aba "Docs & Governança" em `/infra`:** semáforo de **Drift** (`manifest_version` vs. `live_version` com badges **Sincronizado**, **Drift detectado** e **Sem sync**), links diretos para `docs/ARCHITECTURE.md` e `docs/CHANGELOG.md` no GitHub, status dos guardrails CI e bloco **"Consumo Gumô IA no Mês"** com botão **"Sincronizar uso do Flow"** (`POST /api/governance/ai-usage`) e alerta visual quando clientes atingirem `>= 80%` da cota (`200 msgs/mês`).
+- **Contexto de Governança na Gumô IA (`lib/gumo-ia.js`):** injeção automática de `repo_registry_sync` e `ai_telemetry_snapshots` no snapshot executivo e `system_instruction` da Gumô IA.
+- **Fluxo Comercial "1 Clique para Vender" em `/clientes` (`POST /api/clients/[id]/provision` + `lib/provisioning-engine.js`):** ação rápida **"Emitir Licença / Provisionar"** nos clientes ativos e após marcar cliente/cobrança/proposta como Ativo (Pago), emitindo licença Ed25519 vinculada (Gumô Bid / Gumô Lances / Web) ou registrando provisionamento de tenant + cota mensal Gumô IA (Gumô Flow), além de pré-preenchimento via query params em `/licencas`.
+- **Suíte `tests/governanca.test.mjs`:** cobertura para `/api/registry/sync`, detecção de drift, telemetria IA, contexto da Gumô IA e provisionamento 1-clique.
+
+### Corrigido
+- Estabilizado o teste de adulteração de assinatura Ed25519 em `tests/onda2.test.mjs`, alterando deterministicamente um caractere do meio da assinatura Base64URL (evitando colisão nos bits de padding finais).
+
+### Alterado
+- Versão sincronizada para `1.1.0` em `package.json`, `gumo.manifest.json` e `lib/health.js`.
+
+---
+
 ## [1.0.0] — Bloco 1: Governança, `/api/health`, Auto-Sync de Versão e Consolidação das 5 Ondas + PWA
 
 ### Governança, `/api/health` e Sincronização Automática (Bloco 1)
