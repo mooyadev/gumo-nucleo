@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { getAssetStream } from "@/lib/assets-engine";
 import { getOnda4Context } from "@/lib/onda4-server";
 
+export const dynamic = "force-dynamic";
+
 function sanitizeDispositionFilename(name = "arquivo") {
   return String(name || "arquivo")
     .replace(/[\r\n"\\]/g, "_")

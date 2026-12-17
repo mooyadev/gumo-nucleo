@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getProposalBySlug, toPublicProposalView } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
 
+export const dynamic = "force-dynamic";
+
 // Rota pública para o portal /proposta/[slug] — não exige sessão Google.
 export async function GET(_request, { params }) {
   const { db, dbError } = await getClientsDbContext();

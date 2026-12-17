@@ -9,7 +9,7 @@ Este documento define as diretrizes permanentes e inegociáveis para qualquer pe
 - A Gumô Vibe Tech opera em **arquitetura híbrida**:
   - **Borda / Nuvem (Cloudflare Workers + OpenNext + D1 + R2):** central operacional, motor de licenças Ed25519, financeiro/MRR, Brand Kit em R2, Estúdio de Conteúdo e Córtex & Pilotos.
   - **Local-First / PWA Mobile-First:** aplicativo instalável (Android + iOS) com `public/manifest.webmanifest`, `public/sw.js` (network-first com fallback `/offline.html`), bottom navigation mobile e gaveta Gumô IA em `100dvh`.
-- **Confidencialidade estrita:** o Gumô Núcleo é um sistema **interno** (`visibility: "internal"`). Apenas rotas explicitamente públicas (`/login`, `/proposta/[slug]`, `/api/licenses/verify`, `/api/licenses/public-key`, `/api/proposals/public/[slug]` e `GET /api/health`) operam sem sessão; todas as demais exigem sessão HMAC-SHA256 válida dentro de `ALLOWED_EMAILS`.
+- **Confidencialidade estrita:** o Gumô Núcleo é um sistema **interno** (`visibility: "internal"`). Apenas rotas explicitamente públicas (`/login`, `/proposta/[slug]`, `/api/licenses/verify`, `/api/licenses/public-key`, `/api/proposals/public/[slug]` e `GET /api/health`) operam sem sessão; `GET /api/widget/status` (`WIDGET_TOKEN`) e `POST /api/internal/monitor/cron` (`NUCLEO_SYNC_TOKEN`) operam sem sessão mas exigem token validado em tempo constante (*fail-closed*); todas as demais exigem sessão HMAC-SHA256 válida dentro de `ALLOWED_EMAILS`.
 - **Health público sem vazamento:** `GET /api/health` responde HTTP `200` com `{ status, product, version, domain, timestamp }` e **ZERO** dados privados (sem clientes, MRR, licenças ou secrets).
 
 ---
@@ -86,7 +86,7 @@ O símbolo modular **04A** (`viewBox="0 0 100 100"`) possui **exatamente 4 `<pat
 
 ## 7. Banco de Dados Cloudflare D1 e Segurança
 
-- **ZERO `PRAGMA `:** é **estritamente proibido** executar `PRAGMA ` (ou `pragma_table_info`) em SQL, migrations ou JS/TS — Cloudflare D1 proíbe. Versione o schema exclusivamente via `app_meta` (`SCHEMA_VERSION = 5`).
+- **ZERO `PRAGMA `:** é **estritamente proibido** executar `PRAGMA ` (ou `pragma_table_info`) em SQL, migrations ou JS/TS — Cloudflare D1 proíbe. Versione o schema exclusivamente via `app_meta` (`SCHEMA_VERSION = 7`).
 - **ZERO `dangerouslySetInnerHTML`:** proibido em todo o repositório.
 - **Sem dados financeiros fictícios em seed:** clientes, faturas e propostas iniciam zerados para preservar MRR e Lucro Líquido 100% reais.
 
@@ -100,6 +100,7 @@ O símbolo modular **04A** (`viewBox="0 0 100 100"`) possui **exatamente 4 `<pat
   - Binding D1 `DB` (`gumo-nucleo-db`)
   - Binding R2 `ASSETS_BUCKET` (`gumo-nucleo-assets`)
   - Binding `ASSETS` e `WORKER_SELF_REFERENCE`
+- **Monitoramento 24h (v1.2.0):** preserve `main: "worker-entry.mjs"` (wrapper de `.open-next/worker.js` com handler `scheduled`) e `triggers.crons: ["*/15 * * * *"]`. O `worker-entry.mjs` só pode ter named exports que sejam handlers/classes (Durable Objects do OpenNext); constantes exportadas impedem o runtime do Workers de iniciar.
 
 ---
 

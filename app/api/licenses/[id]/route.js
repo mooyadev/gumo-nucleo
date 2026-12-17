@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { listLicenses, updateLicense } from "@/lib/licenses-engine";
 import { getLicensesContext } from "@/lib/licenses-server";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(request, { params }) {
   const user = await getUser();
   if (!user) {

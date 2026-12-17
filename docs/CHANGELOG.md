@@ -4,6 +4,25 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [1.2.0] — Monitoramento Automático 24h, Notificações no Celular (ntfy/Resend) e API de Widget Android
+
+### Adicionado
+- **Migration D1 v7 (`SCHEMA_VERSION = 7`, zero `PRAGMA `):** tabelas `monitor_checks` (`id`, `service_id`, `service_name`, `url`, `status`, `http_status`, `latency_ms`, `version`, `error_message`, `checked_at`, índice `(service_id, checked_at DESC)`) e `monitor_alerts` (`service_id`, `last_status`, `last_alert_at`, `last_daily_summary_date`), definidas em `MONITOR_SCHEMA_STATEMENTS` (`lib/monitor.js`).
+- **Motor de monitoramento (`lib/monitor.js`):** checa em paralelo `site`, `flow`, `bid` e `docs` (timeout 8s), classifica `up` (HTTP 200 e < 2500 ms), `degraded` (HTTP 200 e >= 2500 ms) ou `down`, grava em `monitor_checks` com retenção de 7 dias e sincroniza a versão detectada em `products`/`repo_registry_sync`.
+- **Alertas sem spam:** queda (`up`/`degraded` → `down`) com prioridade `urgent` + e-mail crítico via Resend (se `RESEND_API_KEY`), lembrete a cada 60 min enquanto continuar fora, recuperação `"✅ <Serviço> voltou ao ar"` e resumo diário às 08:00 AMT (12:00 UTC), 1x por dia, com `x/4 online`, latências, versões, uptime 24h e % de uso da Gumô IA.
+- **Disparo para o celular (`lib/notify-mobile.js`):** ntfy via `NTFY_TOPIC_URL` (+ `NTFY_TOKEN` opcional) com headers `Title` (RFC 2047 para emoji/acentos), `Priority`, `Tags` e `Click`; falha graciosa com aviso claro quando não configurado.
+- **Cron Trigger a cada 15 min:** `triggers.crons: ["*/15 * * * *"]` em `wrangler.jsonc` e novo entry `worker-entry.mjs` envolvendo `.open-next/worker.js` com handler `scheduled`, que chama in-process `POST /api/internal/monitor/cron` (protegido por `NUCLEO_SYNC_TOKEN`). A mesma rota pode ser acionada por um agendador externo.
+- **APIs:** `GET /api/widget/status` (token `WIDGET_TOKEN` via Bearer ou `?token=`, comparação constant-time, 401 sem token válido, JSON compacto para KWGT), `GET /api/monitor/status`, `POST /api/monitor/run` e `POST /api/monitor/test-alert` (sessão Núcleo).
+- **Aba "Monitoramento & Celular" em `/infra` (`components/monitor-panel.js`):** cards ao vivo dos 4 sistemas (bolinha verde/amarela/vermelha, versão, latência, uptime 24h e histórico), botões **Verificar agora** e **Testar notificação no celular**, e card **Widget no Android** com URL copiável.
+- **Suíte `tests/monitor-widget.test.mjs`:** transições `up → down → up`, cooldown de 60 min, resumo diário 1x/dia, payload ntfy, autenticação do widget (401/200), formato do JSON, retenção de 7 dias e guardrails v1.2.0.
+
+### Alterado
+- Todas as rotas `app/api/**/route.js` passam a declarar `export const dynamic = "force-dynamic"`; o `gumo-guard` agora bloqueia rotas sem essa declaração e valida que `main` do `wrangler.jsonc` aponta para um arquivo existente.
+- `tests/governanca.test.mjs` deixa de fixar a versão `1.1.0`/`SCHEMA_VERSION = 6` e passa a validar a sincronização manifesto/package/health.
+- Versão sincronizada para `1.2.0` em `package.json`, `gumo.manifest.json` e `lib/health.js` (`GET /api/health`).
+
+---
+
 ## [1.1.0] — Bloco 3: Portal Interno de Governança (IDP), Telemetria Gumô IA e Fluxo Comercial 1-Clique
 
 ### Adicionado

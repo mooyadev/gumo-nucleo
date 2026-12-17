@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { deleteInfraCost, getReadyDb, updateInfraCost } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(request, { params }) {
   const user = await getUser();
   if (!user) {

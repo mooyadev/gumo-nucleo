@@ -4,6 +4,8 @@ import { getReadyDb, listProducts, recordProductUptime } from "@/lib/db";
 import { probeProductHealth } from "@/lib/health";
 import { calculateProductHealthSummary, isSafeHttpsUrl } from "@/lib/metrics";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   const user = await getUser();
   if (!user) {

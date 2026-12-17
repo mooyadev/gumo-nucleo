@@ -12,6 +12,8 @@ import {
   timingSafeEqualStrings,
 } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 function clearStateCookie(response, secure) {
   response.cookies.set(
     OAUTH_STATE_COOKIE_NAME,

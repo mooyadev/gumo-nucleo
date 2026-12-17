@@ -11,6 +11,8 @@ import {
 } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(request, { params }) {
   const user = await getUser();
   if (!user) {

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { createInfraCost, getReadyDb, listInfraCosts } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const user = await getUser();
   if (!user) {

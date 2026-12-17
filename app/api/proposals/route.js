@@ -9,6 +9,8 @@ import {
 } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   const user = await getUser();
   if (!user) {

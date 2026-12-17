@@ -136,6 +136,13 @@ if (!fs.existsSync(wranglerPath)) {
     if (!r2Binding || r2Binding.bucket_name !== "gumo-nucleo-assets") {
       fail("wrangler.jsonc: binding R2 'ASSETS_BUCKET' ausente ou bucket_name alterado");
     }
+    // .open-next/worker.js só existe após o build; qualquer outro entry precisa estar versionado
+    if (
+      typeof wrangler.main !== "string" ||
+      (wrangler.main !== ".open-next/worker.js" && !fs.existsSync(path.join(ROOT, wrangler.main)))
+    ) {
+      fail(`wrangler.jsonc: main aponta para arquivo inexistente: ${wrangler.main}`);
+    }
   } catch (err) {
     fail(`wrangler.jsonc inválido: ${err.message}`);
   }
@@ -273,6 +280,18 @@ for (const pwaFile of ["public/manifest.webmanifest", "public/sw.js", "public/of
   }
 }
 
+// 8. Todas as rotas de API devem declarar export const dynamic = "force-dynamic"
+const apiDir = path.join(ROOT, "app/api");
+if (fs.existsSync(apiDir)) {
+  for (const rel of walk(apiDir)) {
+    if (path.basename(rel) !== "route.js") continue;
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    if (!/export const dynamic = ["']force-dynamic["'];/.test(src)) {
+      fail(`${rel}: rota de API sem \`export const dynamic = "force-dynamic"\``);
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error("❌ Gumô Guard falhou com os seguintes erros:");
   for (const err of errors) {
@@ -282,5 +301,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  "✅ Gumô Guard aprovado (Gumô Núcleo): manifesto, versões, /api/health, domínios, segurança, wrangler.jsonc, 04A, Gumô IA e PWA validados."
+  "✅ Gumô Guard aprovado (Gumô Núcleo): manifesto, versões, /api/health, domínios, segurança, wrangler.jsonc, 04A, Gumô IA, PWA e rotas force-dynamic validados."
 );

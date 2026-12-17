@@ -547,7 +547,7 @@ test("4. Fluxo Comercial 1-Clique: emissão Ed25519 (Gumô Bid) e provisionament
   assert.equal(flowReprov.telemetrySnapshot.messages_limit, 250);
 });
 
-test("5. Migration v6 e versão 1.1.0 sincronizadas sem PRAGMA", async () => {
+test("5. Migration v6+ e versão sincronizada (manifesto/package/health) sem PRAGMA", async () => {
   const dbSrc = readFileSync(new URL("../lib/db.js", import.meta.url), "utf8");
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const manifest = JSON.parse(
@@ -555,14 +555,14 @@ test("5. Migration v6 e versão 1.1.0 sincronizadas sem PRAGMA", async () => {
   );
   const healthSrc = readFileSync(new URL("../lib/health.js", import.meta.url), "utf8");
 
-  assert.match(dbSrc, /export const SCHEMA_VERSION = 6;/);
+  const schemaMatch = dbSrc.match(/export const SCHEMA_VERSION = (\d+);/);
+  assert.ok(schemaMatch && Number(schemaMatch[1]) >= 6);
   assert.match(dbSrc, /CREATE TABLE IF NOT EXISTS repo_registry_sync/);
   assert.match(dbSrc, /CREATE TABLE IF NOT EXISTS ai_telemetry_snapshots/);
   assert.equal(/\bPRAGMA\s+/i.test(dbSrc), false);
 
-  assert.equal(pkg.version, "1.1.0");
-  assert.equal(manifest.version, "1.1.0");
-  assert.match(healthSrc, /cachedVersion\s*=\s*"1\.1\.0"/);
+  assert.equal(manifest.version, pkg.version);
+  assert.ok(healthSrc.includes(`cachedVersion = "${pkg.version}"`));
 
   // Confirma que listRegistrySyncs retorna lista limpa em banco vazio
   const emptyDb = createInMemoryGovernanceD1();

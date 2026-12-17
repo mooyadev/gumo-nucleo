@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { deleteContent, listContent, updateContent } from "@/lib/content-engine";
 import { getOnda4Context } from "@/lib/onda4-server";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(request, { params }) {
   const user = await getUser();
   if (!user) {
