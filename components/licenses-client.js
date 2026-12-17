@@ -132,6 +132,27 @@ export function LicensesClient({
   useEffect(() => {
     if (typeof window !== "undefined" && window.location?.origin) {
       setOriginUrl(window.location.origin);
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("prefill") === "1") {
+          const slug = params.get("product") || "gumo-bid";
+          const known = LICENSE_PRODUCT_MAP[slug] || LICENSE_PRODUCT_MAP["gumo-bid"];
+          setIssueForm((prev) => ({
+            ...prev,
+            product_slug: known?.slug || "gumo-bid",
+            license_type: params.get("type") || known?.defaultType || "desktop",
+            customer_name: params.get("name") || "",
+            customer_email: params.get("email") || "",
+            customer_doc: params.get("doc") || "",
+            plan: LICENSE_PLANS.includes(String(params.get("plan") || "").toLowerCase())
+              ? String(params.get("plan")).toLowerCase()
+              : "pro",
+          }));
+          setIssueOpen(true);
+        }
+      } catch {
+        // ignora erro de query params
+      }
     }
   }, []);
 

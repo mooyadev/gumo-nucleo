@@ -148,14 +148,20 @@ test("Ed25519 Web Crypto: gera chaves, exporta PEM/JWK, assina e rejeita tokens 
   assert.equal(ok.payload.license_key, key);
   assert.equal(ok.payload.plan, "pro");
 
-  // Verificação negativa: payload adulterado
+  const flipMiddleBase64UrlChar = (b64) => {
+    const mid = Math.floor(b64.length / 2);
+    const replacement = b64[mid] === "A" ? "B" : "A";
+    return `${b64.slice(0, mid)}${replacement}${b64.slice(mid + 1)}`;
+  };
+
+  // Verificação negativa: payload adulterado (caractere do meio para estabilidade 100% determinística)
   const [payloadB64, sigB64] = signedToken.split(".");
-  const tamperedPayload = `${payloadB64.slice(0, -2)}AA.${sigB64}`;
+  const tamperedPayload = `${flipMiddleBase64UrlChar(payloadB64)}.${sigB64}`;
   const badPayload = await verifyLicenseToken(tamperedPayload, importedPub);
   assert.equal(badPayload.valid, false);
 
-  // Verificação negativa: assinatura adulterada
-  const tamperedSig = `${payloadB64}.${sigB64.slice(0, -2)}BB`;
+  // Verificação negativa: assinatura adulterada (altera caractere do meio da assinatura Base64URL, evitando bits de padding)
+  const tamperedSig = `${payloadB64}.${flipMiddleBase64UrlChar(sigB64)}`;
   const badSig = await verifyLicenseToken(tamperedSig, importedPub);
   assert.equal(badSig.valid, false);
 
