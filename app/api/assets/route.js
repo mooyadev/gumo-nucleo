@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { AssetEngineError, listAssets, uploadAsset } from "@/lib/assets-engine";
 import { getOnda4Context } from "@/lib/onda4-server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   const user = await getUser();
   if (!user) {

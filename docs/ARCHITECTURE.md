@@ -18,18 +18,19 @@ O **Gumô Núcleo** é a central operacional interna e exclusiva do fundador da 
 | --- | --- | --- |
 | Framework web | Next.js 15 (App Router) + React 19 | `app/`, `components/` |
 | Runtime de borda | Cloudflare Workers (`keep_vars: true`) via `@opennextjs/cloudflare` | `wrangler.jsonc`, `open-next.config.ts` |
-| Banco relacional | Cloudflare D1 (`binding: DB`, `SCHEMA_VERSION = 6`, zero `PRAGMA `) | `lib/db.js` |
+| Banco relacional | Cloudflare D1 (`binding: DB`, `SCHEMA_VERSION = 7`, zero `PRAGMA `) | `lib/db.js` |
 | Armazenamento de arquivos | Cloudflare R2 (`binding: ASSETS_BUCKET`) | `lib/assets-engine.js`, `app/api/assets/` |
 | Autenticação | Google OAuth 2.0 + allowlist `ALLOWED_EMAILS` + cookie `HttpOnly` HMAC-SHA256 | `lib/auth-core.js`, `lib/auth.js`, `app/api/auth/` |
 | Criptografia de licenças | Ed25519 via Web Crypto API (tokens assinados Web + Desktop) | `lib/licenses-crypto.js`, `lib/licenses-engine.js` |
 | Financeiro & Pix | Cálculo real de MRR/Lucro + Pix BR Code EMV puro | `lib/metrics.js`, `lib/pix.js`, `lib/clients-engine.js` |
 | Inteligência Artificial | Gemini Interactions API v1 + retry 503/429 + Markdown seguro | `lib/gumo-ia.js`, `lib/markdown.js`, `components/gumo-ia-drawer.js` |
 | PWA Mobile-First | Manifest, ícones PNG 04A, Service Worker network-only para `/api/*`, offline fallback | `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `components/pwa-register.js` |
+| Monitoramento 24h & Celular | Cron Trigger `*/15 * * * *` (`worker-entry.mjs` → `scheduled`) + ntfy/Resend + API de Widget Android | `lib/monitor.js`, `lib/notify-mobile.js`, `worker-entry.mjs`, `components/monitor-panel.js` |
 | Governança & CI | Manifesto + Gumô Guard + GitHub Actions + Webhook `/api/registry/sync` | `gumo.manifest.json`, `scripts/gumo-guard.mjs`, `lib/governance-engine.js` |
 
 ---
 
-## 3. Módulos Entregues (Ondas 1 a 5 + PWA + Blocos 1 e 3)
+## 3. Módulos Entregues (Ondas 1 a 5 + PWA + Blocos 1 e 3 + v1.2.0)
 
 | Onda / Bloco | Rota(s) | Capacidades |
 | --- | --- | --- |
@@ -41,10 +42,11 @@ O **Gumô Núcleo** é a central operacional interna e exclusiva do fundador da 
 | **PWA Mobile-First** | `/manifest.webmanifest`, `/sw.js`, `/offline.html` | App instalável em Android e iOS (`apple-touch-icon`, `display: standalone`), bottom navigation fixa (`Cockpit`, `Clientes`, `Conteúdo`, `Córtex`), gaveta IA `100dvh` e cabeçalhos `public/_headers`. |
 | **Bloco 1 — Governança & Auto-Sync** | `GET /api/health`, `POST /api/uptime/check`, `gumo.manifest.json`, `scripts/gumo-guard.mjs` | Endpoint público de health sem dados privados, sincronização automática da coluna `version` no D1 ao checar `health_url` JSON (com fallback gracioso para HTML/texto), domínios `*.gumovibetech.com.br` e guardrails automatizados no CI. |
 | **Bloco 3 — IDP, Telemetria IA & 1-Clique** | `POST /api/registry/sync`, `/api/governance/ai-usage`, `POST /api/clients/[id]/provision`, `/infra`, `/clientes` | Webhook autenticado para sync de repositórios GitHub (`repo_registry_sync`), semáforo de Drift e painel de consumo Gumô IA (`ai_telemetry_snapshots`, alerta `>= 80%`) em `/infra`, contexto de governança na Gumô IA e fluxo comercial 1-clique para emissão de licença Ed25519 ou provisionamento de tenant + cota IA. |
+| **v1.2.0 — Monitoramento 24h, Celular & Widget** | `/infra` (aba Monitoramento & Celular), `GET /api/widget/status`, `GET /api/monitor/status`, `POST /api/monitor/run`, `POST /api/monitor/test-alert`, `POST /api/internal/monitor/cron` | Checagem automática a cada 15 min de Site, Flow, Bid e Docs (timeout 8s, `up`/`degraded`/`down`), histórico de 7 dias em `monitor_checks`, alertas anti-spam (queda imediata, lembrete a cada 60 min, recuperação e resumo diário 08:00 AMT) via ntfy + e-mail crítico Resend e JSON compacto para widgets Android (KWGT). |
 
 ---
 
-## 4. Modelo de Dados (Cloudflare D1 — `SCHEMA_VERSION = 6`)
+## 4. Modelo de Dados (Cloudflare D1 — `SCHEMA_VERSION = 7`)
 
 Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero `PRAGMA `**) com deduplicação de concorrência em cold start (`initializedDbs` / `inFlightMigrations`):
 
@@ -54,6 +56,7 @@ Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero
 - **v4:** `brand_assets`, `content_items`
 - **v5:** `ideas`, `pilot_feedbacks`, `competitors`, `pricing_scenarios`
 - **v6:** `repo_registry_sync`, `ai_telemetry_snapshots`
+- **v7:** `monitor_checks` (índice `(service_id, checked_at DESC)`, retenção 7 dias), `monitor_alerts` (estado anti-spam + data do último resumo diário)
 
 ---
 
@@ -63,3 +66,23 @@ Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero
 - **Símbolo oficial 04A:** 4 paths exatos em `components/brand-marks.js`, `app/icon.svg`, `public/favicon.svg`, `components/login-kinetic-canvas.js` e `public/offline.html`.
 - **Marca Gumô IA:** `BrandIconGumoIA` em `components/brand-marks.js`.
 - **Segurança:** zero `PRAGMA `, zero `dangerouslySetInnerHTML`, proteção SSRF (`isSafeHttpsUrl`) no monitor de uptime e validação estrita de `ALLOWED_EMAILS`.
+
+---
+
+## 6. Monitoramento Automático 24h (v1.2.0)
+
+```text
+Cron Trigger (*/15 * * * *)
+  └─ worker-entry.mjs → scheduled(event, env, ctx)
+       └─ fetch in-process: POST /api/internal/monitor/cron (Bearer NUCLEO_SYNC_TOKEN)
+            └─ lib/monitor.js → runMonitorCycle()
+                 ├─ probeService() x4 em paralelo (timeout 8s)
+                 ├─ monitor_checks (INSERT + retenção 7 dias) e products.version
+                 ├─ monitor_alerts → decideAlert() / shouldSendDailySummary()
+                 └─ lib/notify-mobile.js → ntfy (NTFY_TOPIC_URL) + Resend (RESEND_API_KEY, só críticos)
+```
+
+- **Por que um wrapper:** o `@opennextjs/cloudflare` gera `.open-next/worker.js` apenas com `fetch`. O `worker-entry.mjs` reexporta o `fetch` e os Durable Objects do OpenNext e adiciona `scheduled`. Como o cron chama a própria rota Next.js in-process, o contexto Cloudflare, o D1 e as migrations via `app_meta` são os mesmos de qualquer requisição.
+- **Secrets:** `NUCLEO_SYNC_TOKEN` (obrigatório para o cron), `NTFY_TOPIC_URL`, `NTFY_TOKEN` (opcional), `RESEND_API_KEY` e `RESEND_FROM` (opcionais), `WIDGET_TOKEN` (widget Android).
+- **Rotas sem sessão protegidas por token:** `GET /api/widget/status` (`WIDGET_TOKEN`, somente leitura do D1, nunca dispara checagens externas) e `POST /api/internal/monitor/cron` (`NUCLEO_SYNC_TOKEN`). Ambas são *fail-closed* e comparam tokens em tempo constante.
+

@@ -7,6 +7,8 @@ import {
   isSecureRequest,
 } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request) {
   const secure = process.env.NODE_ENV === "production" || isSecureRequest(request);
   const accept = request.headers.get("accept") || "";

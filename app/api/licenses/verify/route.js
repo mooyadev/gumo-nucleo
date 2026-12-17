@@ -5,6 +5,8 @@ import {
   getLicensesContext,
 } from "@/lib/licenses-server";
 
+export const dynamic = "force-dynamic";
+
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,

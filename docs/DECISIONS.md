@@ -65,3 +65,16 @@ Registro das principais decisões técnicas adotadas no **Gumô Núcleo** (`mooy
   - Consolidar o semáforo de Drift e alertas de cota (`>= 80%`) na aba **Docs & Governança** de `/infra`, injetando ambos os snapshots na Gumô IA (`lib/gumo-ia.js`).
   - Expor `POST /api/clients/[id]/provision` (`lib/provisioning-engine.js`) para emissão 1-clique de licença Ed25519 (Gumô Bid/Desktop) ou provisionamento de tenant + cota Gumô IA (Gumô Flow) diretamente a partir de `/clientes`.
 - **Consequências:** Visibilidade operacional e de custos IA em tempo real, governança orientada a dados na Gumô IA e redução do atrito entre fechamento de venda e entrega ao cliente.
+
+---
+
+## ADR-008 — Monitoramento 24h com Cron Trigger, ntfy e API de Widget (v1.2.0)
+
+- **Contexto:** O fundador precisa saber no celular, sem abrir o Núcleo, quando Site, Flow, Bid ou Docs caem, sem ser inundado por alertas repetidos, e quer um widget Android com o estado do ecossistema.
+- **Decisão:**
+  - Introduzir Migration D1 v7 (`monitor_checks`, `monitor_alerts`, zero `PRAGMA `) e o motor puro `lib/monitor.js` (dependências injetáveis para testes).
+  - Agendar via Cloudflare Cron Trigger (`*/15 * * * *`) usando `worker-entry.mjs` como `main` do Worker, envolvendo `.open-next/worker.js`. O handler `scheduled` reaproveita `POST /api/internal/monitor/cron` in-process (protegido por `NUCLEO_SYNC_TOKEN`), em vez de duplicar a inicialização do D1 fora do Next.js. A mesma rota serve de fallback para agendadores externos.
+  - Notificar via ntfy (push gratuito, sem app próprio) e e-mail Resend apenas para quedas. Anti-spam por estado persistido: alerta só na transição para `down`, lembrete após 60 min, recuperação na volta e resumo diário único às 08:00 AMT.
+  - Expor `GET /api/widget/status` com token dedicado (`WIDGET_TOKEN`, Bearer ou `?token=` porque KWGT não envia headers com facilidade), comparação SHA-256 em tempo constante e leitura apenas do D1.
+- **Consequências:** Alertas confiáveis com no máximo ~15 min de atraso, sem spam, e widget sem sessão OAuth. O token na query string pode aparecer em logs de acesso; por isso ele é exclusivo do widget, revogável com `wrangler secret put WIDGET_TOKEN` e só libera dados agregados (status, MRR, % IA).
+

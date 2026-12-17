@@ -7,6 +7,7 @@ import {
   parseBRLToCents,
   toMonthlyCostCents,
 } from "@/lib/metrics";
+import { MonitorPanel } from "@/components/monitor-panel";
 
 const EMPTY_PRODUCT = {
   name: "",
@@ -56,6 +57,7 @@ export function InfraManager({
     alertCount: 0,
     alertTenants: [],
   },
+  initialMonitor = null,
   dbReady = true,
   dbError = null,
 }) {
@@ -402,6 +404,18 @@ export function InfraManager({
           Docs &amp; Governança
           {governance?.summary?.driftCount > 0
             ? ` (${governance.summary.driftCount} drift)`
+            : ""}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "monitor"}
+          className={`infra-tab ${activeTab === "monitor" ? "is-active" : ""}`}
+          onClick={() => setActiveTab("monitor")}
+        >
+          Monitoramento &amp; Celular
+          {initialMonitor?.total_count
+            ? ` (${initialMonitor.online_count}/${initialMonitor.total_count})`
             : ""}
         </button>
         <button
@@ -941,6 +955,11 @@ export function InfraManager({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB: MONITORAMENTO 24H & CELULAR (ntfy + Widget Android) */}
+      {activeTab === "monitor" && (
+        <MonitorPanel initialSnapshot={initialMonitor || undefined} dbReady={dbReady} />
       )}
 
       {/* TAB 3: PLAYBOOKS OPERACIONAIS */}

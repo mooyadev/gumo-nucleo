@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { getPixConfig, savePixConfig } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const user = await getUser();
   if (!user) {

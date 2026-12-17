@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { issueLicense, listLicenses } from "@/lib/licenses-engine";
 import { formatPublicKeyMeta, getLicensesContext } from "@/lib/licenses-server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   const user = await getUser();
   if (!user) {

@@ -9,6 +9,8 @@ import {
   isSecureRequest,
 } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   const origin = getRequestOrigin(request);
   const config = await getAuthConfig();

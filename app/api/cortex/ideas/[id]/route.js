@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { deleteIdea, listIdeas, updateIdea } from "@/lib/cortex-engine";
 import { getOnda5Context } from "@/lib/onda5-server";
 
+export const dynamic = "force-dynamic";
+
 export async function PATCH(request, { params }) {
   const user = await getUser();
   if (!user) {

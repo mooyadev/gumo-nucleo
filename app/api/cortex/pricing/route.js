@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { createPricingScenario, listPricingScenarios } from "@/lib/cortex-engine";
 import { getOnda5Context } from "@/lib/onda5-server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   const user = await getUser();
   if (!user) {

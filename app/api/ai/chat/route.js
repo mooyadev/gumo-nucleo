@@ -3,6 +3,8 @@ import { getUser } from "@/lib/auth";
 import { runGumoIAChat } from "@/lib/gumo-ia";
 import { getGeminiRuntimeStatus, getOnda5Context } from "@/lib/onda5-server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const user = await getUser();
   if (!user) {

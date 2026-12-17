@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gumo-nucleo",
-  "main": ".open-next/worker.js",
+  // worker-entry.mjs envolve .open-next/worker.js (gerado pelo OpenNext) e adiciona o handler `scheduled`
+  "main": "worker-entry.mjs",
   "compatibility_date": "2026-12-01",
   "keep_vars": true,
   "compatibility_flags": [
@@ -18,6 +19,10 @@
       "service": "gumo-nucleo"
     }
   ],
+  "triggers": {
+    // Monitoramento automático 24h (lib/monitor.js) — a cada 15 minutos
+    "crons": ["*/15 * * * *"]
+  },
   "observability": {
     "enabled": true,
     "traces": {

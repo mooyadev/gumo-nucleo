@@ -23,6 +23,10 @@ Central operacional interna e exclusiva do fundador da **Gumô Vibe Tech**, cons
    - `SESSION_SECRET` (mínimo 32 caracteres aleatórios)
    - `ALLOWED_EMAILS` (padrão: `gumovibetech@gmail.com`)
    - `GEMINI_API_KEY` *(opcional — ativa respostas ao vivo no drawer Gumô IA)*
+   - `NUCLEO_SYNC_TOKEN` *(obrigatório para o monitoramento automático a cada 15 min via Cron Trigger)*
+   - `NTFY_TOPIC_URL` / `NTFY_TOKEN` *(push no celular via ntfy — token opcional)*
+   - `RESEND_API_KEY` / `RESEND_FROM` *(opcional — e-mail crítico de queda para `gustavo@gumovibetech.com.br`)*
+   - `WIDGET_TOKEN` *(token do widget Android em `GET /api/widget/status`)*
 3. Cadastre no Google Cloud Console a URI de redirecionamento autorizado:
    - Local: `http://localhost:3000/api/auth/google/callback`
    - Produção: `https://nucleo.gumovibetech.com.br/api/auth/google/callback`

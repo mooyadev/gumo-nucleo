@@ -6,6 +6,7 @@ import {
   listRegistrySyncs,
   summarizeAiTelemetry,
 } from "@/lib/governance-engine";
+import { getMonitorSnapshot } from "@/lib/monitor";
 import { InfraManager } from "@/components/infra-manager";
 
 export const dynamic = "force-dynamic";
@@ -20,14 +21,16 @@ export default async function InfraPage() {
 
   let registrySyncs = [];
   let aiSnapshots = [];
+  let monitorSnapshot = null;
 
   if (dbReady) {
     try {
       const db = await getReadyDb();
       if (db) {
-        [registrySyncs, aiSnapshots] = await Promise.all([
+        [registrySyncs, aiSnapshots, monitorSnapshot] = await Promise.all([
           listRegistrySyncs(db),
           listAiTelemetrySnapshots(db, { monthKey }),
+          getMonitorSnapshot(db).catch(() => null),
         ]);
       }
     } catch {
@@ -44,6 +47,7 @@ export default async function InfraPage() {
       initialInfraCosts={infraCosts}
       initialGovernance={initialGovernance}
       initialAiTelemetry={initialAiTelemetry}
+      initialMonitor={monitorSnapshot}
       dbReady={dbReady}
       dbError={dbError}
     />

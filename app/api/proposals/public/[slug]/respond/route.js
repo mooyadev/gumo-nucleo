@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { respondToPublicProposal } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
 
+export const dynamic = "force-dynamic";
+
 // Rota pública para aceite ou recusa de proposta em /proposta/[slug] — sem sessão Google.
 export async function POST(request, { params }) {
   const { db, dbError } = await getClientsDbContext();
