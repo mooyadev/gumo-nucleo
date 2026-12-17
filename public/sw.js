@@ -17,6 +17,8 @@ function isBypassedPath(pathname) {
     pathname.startsWith("/api/") ||
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
+    pathname === "/widget" ||
+    pathname.startsWith("/widget/") ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/oauth")
   );
@@ -65,7 +67,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // NUNCA faz cache nem intercepta /api/*, /login ou rotas de autenticação
+  // NUNCA faz cache nem intercepta /api/*, /login, /widget (token na URL) ou rotas de autenticação
   if (isBypassedPath(url.pathname)) {
     return;
   }

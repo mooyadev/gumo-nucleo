@@ -4,6 +4,23 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [1.2.1] — Página visual `/widget` para Web Widget Android
+
+### Adicionado
+- **Rota visual `app/widget/page.js` (`force-dynamic`):** página full-bleed, sem sidebar ou navbar, para o app Web Widget do Android (4x2 / 4x3, sem scroll). Mostra o símbolo 04A (4 paths exatos, L `#7C3AED`) + `Gumô Núcleo`, a pill de status geral (esmeralda/âmbar/vermelho), o horário da última checagem em `America/Cuiaba`, o grid 2x2 de Site/Flow/Bid/Docs (status, versão e latência) e um rodapé com MRR, Gumô IA (%) e Uptime 24h (%). Atualiza sozinha a cada 5 min (`meta refresh`) e o toque abre `https://nucleo.gumovibetech.com.br`.
+- **Acesso exclusivo por `?token=`:** usa a mesma regra de `GET /api/widget/status` (`resolveWidgetAccess` → `isValidSecretToken`, SHA-256 em tempo constante, *fail-closed*). Sem token válido, aparece só o card "Acesso restrito — token inválido", e o D1 nem é consultado. A rota fica fora do grupo `(app)`, então não exige login Google, e usa `referrer: no-referrer` para o token não vazar ao abrir links.
+- `lib/widget-view.js`: view-model puro (pill, horário em Cuiabá, ordem do grid e formatação BRL/%).
+- `getWidgetStatusPayload` em `lib/monitor.js`, compartilhado entre o endpoint JSON e a página visual.
+- Atalho em `/infra` → **Monitoramento & Celular** → **Widget no Android**: URL visual `https://nucleo.gumovibetech.com.br/widget?token=SEU_WIDGET_TOKEN` copiável em 1 clique, junto com a URL JSON.
+- Suíte `tests/widget-page.test.mjs`.
+
+### Alterado
+- `public/sw.js`: `/widget` entra na lista de bypass do Service Worker (nunca é interceptado nem cacheado).
+- `tests/monitor-widget.test.mjs` passa a validar a sincronização de versão `1.2.x` sem fixar o patch.
+- Versão sincronizada para `1.2.1` em `package.json`, `gumo.manifest.json` e `lib/health.js` (`GET /api/health`).
+
+---
+
 ## [1.2.0] — Monitoramento Automático 24h, Notificações no Celular (ntfy/Resend) e API de Widget Android
 
 ### Adicionado

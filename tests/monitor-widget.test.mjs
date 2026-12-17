@@ -427,12 +427,12 @@ test("7. retenção de 7 dias em monitor_checks e versão detectada sincronizada
   assert.equal(flow.last_http_status, 200);
 });
 
-test("8. guardrails v1.2.0: versões, SCHEMA v7 sem PRAGMA, cron no wrangler, worker-entry e force-dynamic", () => {
+test("8. guardrails v1.2.x: versões, SCHEMA v7 sem PRAGMA, cron no wrangler, worker-entry e force-dynamic", () => {
   const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
   const manifest = JSON.parse(readFileSync(join(repoRoot, "gumo.manifest.json"), "utf8"));
-  assert.equal(pkg.version, "1.2.0");
-  assert.equal(manifest.version, "1.2.0");
-  assert.match(readFileSync(join(repoRoot, "lib/health.js"), "utf8"), /cachedVersion = "1\.2\.0"/);
+  assert.match(pkg.version, /^1\.2\.\d+$/);
+  assert.equal(manifest.version, pkg.version);
+  assert.ok(readFileSync(join(repoRoot, "lib/health.js"), "utf8").includes(`cachedVersion = "${pkg.version}"`));
 
   const dbSrc = readFileSync(join(repoRoot, "lib/db.js"), "utf8");
   assert.match(dbSrc, /export const SCHEMA_VERSION = 7;/);
