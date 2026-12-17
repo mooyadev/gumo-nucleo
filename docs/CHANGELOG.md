@@ -4,6 +4,13 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [Não lançado]
+
+### Corrigido
+- **`/widget` compacto para 4x2 (AnyWidget/Android):** o app abre a página na altura inteira do celular (~800px), e o layout full-screen (`position: fixed; inset: 0`, fonte em `vh` e grid com `flex: 1`/`1fr`) esticava os 4 cards para fora do recorte. Agora o card fica ancorado no topo com altura natural (~165px: `height: auto`, `padding: 10px 12px`, `gap: 8px`, fonte fixa de 12px, grid `auto auto`, cards com `padding: 7px 10px`). Cabeçalho, Site/Flow/Bid/Docs e o rodapé MRR/Gumô IA/Uptime cabem inteiros nos primeiros 180px, com `body` em `#09090F` e sem scroll (via `body:has(.gw-root)`).
+
+---
+
 ## [1.2.1] — Página visual `/widget` para Web Widget Android
 
 ### Adicionado
