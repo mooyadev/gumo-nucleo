@@ -182,9 +182,16 @@ test("3. rota app/widget/page.js: pública por token, full-bleed, sem vazamento 
   // CSS full-bleed sem scroll, Paleta H2 Dark fixa
   const css = read("app/globals.css");
   const gwRoot = css.slice(css.indexOf(".gw-root {"), css.indexOf("}", css.indexOf(".gw-root {")));
-  assert.match(gwRoot, /position: fixed/);
+  // Compacto no topo (AnyWidget abre ~800px): nada de tela cheia/esticada
+  assert.equal(/position: fixed|100dvh|100vh|inset: 0/.test(gwRoot), false);
+  assert.match(gwRoot, /height: auto/);
   assert.match(gwRoot, /overflow: hidden/);
   assert.match(gwRoot, /background: #09090F/);
+  assert.match(css, /body:has\(\.gw-root\) \{\s*background: #09090F;\s*overflow: hidden;/);
+  const gwGrid = css.slice(css.indexOf(".gw-grid {"), css.indexOf("}", css.indexOf(".gw-grid {")));
+  assert.equal(gwGrid.includes("flex: 1"), false);
+  assert.match(gwGrid, /grid-template-rows: auto auto/);
+  assert.match(css, /\.gw-card \{[\s\S]*?padding: 7px 10px/);
   assert.match(css, /\.gw-card \{[\s\S]*?background: #12131F/);
   assert.match(css, /border: 1px solid #232436/);
 
