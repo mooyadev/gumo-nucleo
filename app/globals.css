@@ -3344,3 +3344,214 @@ input[type="month"] {
   flex: 1;
   min-width: 0;
 }
+
+/* ==========================================================================
+   v1.2.1 — Página visual /widget (Web Widget Android 4x2 / 4x3)
+   Sempre Paleta H2 Dark, independente do tema salvo no cookie.
+   ========================================================================== */
+
+.gw-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #09090F;
+  color: #F3F4F6;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: clamp(10px, 5vh, 15px);
+  line-height: 1.25;
+}
+
+.gw-root-locked {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+.gw-locked {
+  padding: 0.9em 1.3em;
+  border-radius: 12px;
+  border: 1px solid #232436;
+  background: #12131F;
+  color: #9CA3AF;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.gw-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+  height: 100%;
+  padding: 0.7em 0.8em;
+  color: inherit;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.gw-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+.gw-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1.05em;
+  white-space: nowrap;
+}
+
+.gw-symbol {
+  width: 1.3em;
+  height: 1.3em;
+  color: #F3F4F6;
+  flex-shrink: 0;
+}
+
+.gw-pill {
+  padding: 0.15em 0.6em;
+  border-radius: 999px;
+  border: 1px solid #232436;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gw-pill.is-success {
+  color: #10B981;
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.gw-pill.is-warning {
+  color: #F59E0B;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.gw-pill.is-danger {
+  color: #EF4444;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.gw-pill.is-muted {
+  color: #9CA3AF;
+}
+
+.gw-time {
+  margin-left: auto;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  color: #9CA3AF;
+}
+
+.gw-error {
+  margin: 0;
+  font-size: 0.8em;
+  color: #F59E0B;
+}
+
+.gw-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0.45em;
+}
+
+.gw-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2em;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.35em 0.65em;
+  border-radius: 10px;
+  border: 1px solid #232436;
+  background: #12131F;
+  overflow: hidden;
+}
+
+.gw-card.is-danger {
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+.gw-card.is-warning {
+  border-color: rgba(245, 158, 11, 0.6);
+}
+
+.gw-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 0;
+}
+
+.gw-name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gw-dot {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #6B7280;
+}
+
+.gw-dot.is-success {
+  background: #10B981;
+  box-shadow: 0 0 0 0.2em rgba(16, 185, 129, 0.18);
+}
+
+.gw-dot.is-warning {
+  background: #F59E0B;
+  box-shadow: 0 0 0 0.2em rgba(245, 158, 11, 0.18);
+}
+
+.gw-dot.is-danger {
+  background: #EF4444;
+  box-shadow: 0 0 0 0.2em rgba(239, 68, 68, 0.18);
+}
+
+.gw-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.82em;
+  color: #9CA3AF;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.gw-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6em;
+  font-size: 0.8em;
+  color: #9CA3AF;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.gw-footer b {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 600;
+  color: #F3F4F6;
+}
+
+.copy-field-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

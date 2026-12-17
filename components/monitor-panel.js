@@ -4,6 +4,21 @@ import { useState } from "react";
 
 export const WIDGET_URL_TEMPLATE =
   "https://nucleo.gumovibetech.com.br/api/widget/status?token=SEU_WIDGET_TOKEN";
+export const WIDGET_VISUAL_URL_TEMPLATE =
+  "https://nucleo.gumovibetech.com.br/widget?token=SEU_WIDGET_TOKEN";
+
+const WIDGET_URLS = [
+  {
+    id: "visual",
+    label: "Página visual (app Web Widget, 4x2 / 4x3)",
+    url: WIDGET_VISUAL_URL_TEMPLATE,
+  },
+  {
+    id: "json",
+    label: "JSON (KWGT / widgets com fonte HTTP)",
+    url: WIDGET_URL_TEMPLATE,
+  },
+];
 
 const STATUS_LABEL = {
   up: "Online",
@@ -50,7 +65,7 @@ export function MonitorPanel({ initialSnapshot = EMPTY_SNAPSHOT, dbReady = true 
   const [snapshot, setSnapshot] = useState(initialSnapshot || EMPTY_SNAPSHOT);
   const [running, setRunning] = useState(false);
   const [testing, setTesting] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState("");
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
   const notify = (type, text) => setFeedback({ type, text });
@@ -98,11 +113,11 @@ export function MonitorPanel({ initialSnapshot = EMPTY_SNAPSHOT, dbReady = true 
     }
   };
 
-  const handleCopy = async () => {
+  const handleCopy = async (id, url) => {
     try {
-      await navigator.clipboard.writeText(WIDGET_URL_TEMPLATE);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(""), 2000);
     } catch {
       notify("danger", "Não foi possível copiar. Selecione o texto manualmente.");
     }
@@ -217,27 +232,40 @@ export function MonitorPanel({ initialSnapshot = EMPTY_SNAPSHOT, dbReady = true 
             <code className="mono">npx wrangler secret put WIDGET_TOKEN</code>
           </li>
           <li>
-            No KWGT (ou app de widget JSON), crie uma fonte HTTP com a URL abaixo trocando{" "}
-            <code className="mono">SEU_WIDGET_TOKEN</code>.
+            No app <strong>Web Widget</strong> do Android, cole a URL visual abaixo trocando{" "}
+            <code className="mono">SEU_WIDGET_TOKEN</code> (tamanho 4x2 ou 4x3, atualiza a cada 5
+            min).
           </li>
           <li>
-            Use os campos <code className="mono">summary</code>,{" "}
-            <code className="mono">services.site.icon</code>,{" "}
-            <code className="mono">mrr_brl</code> e <code className="mono">ai_usage_pct</code> no
-            layout (atualize a cada 15 min).
+            Prefere montar o layout? Use a URL JSON no KWGT com os campos{" "}
+            <code className="mono">summary</code>, <code className="mono">services.site.icon</code>,{" "}
+            <code className="mono">mrr_brl</code> e <code className="mono">ai_usage_pct</code>.
           </li>
         </ol>
-        <div className="copy-field">
-          <input
-            className="input mono"
-            readOnly
-            value={WIDGET_URL_TEMPLATE}
-            aria-label="URL do widget Android"
-            onFocus={(e) => e.target.select()}
-          />
-          <button type="button" className="btn btn-sm" onClick={handleCopy}>
-            {copied ? "Copiado!" : "Copiar"}
-          </button>
+        <div className="copy-field-list">
+          {WIDGET_URLS.map((item) => (
+            <div key={item.id} className="field">
+              <label htmlFor={`widget-url-${item.id}`}>
+                {item.label}
+              </label>
+              <div className="copy-field">
+                <input
+                  id={`widget-url-${item.id}`}
+                  className="input mono"
+                  readOnly
+                  value={item.url}
+                  onFocus={(e) => e.target.select()}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => handleCopy(item.id, item.url)}
+                >
+                  {copiedId === item.id ? "Copiado!" : "Copiar"}
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
     </div>
