@@ -25,7 +25,7 @@ Central operacional interna e exclusiva do fundador da **Gumô Vibe Tech**, cons
    - `GEMINI_API_KEY` *(opcional — ativa respostas ao vivo no drawer Gumô IA)*
 3. Cadastre no Google Cloud Console a URI de redirecionamento autorizado:
    - Local: `http://localhost:3000/api/auth/google/callback`
-   - Produção: `https://<seu-worker>.workers.dev/api/auth/google/callback`
+   - Produção: `https://nucleo.gumovibetech.com.br/api/auth/google/callback`
 
 ## Validação Local
 

@@ -99,9 +99,14 @@ export function CockpitClient({
           setProducts(data.products);
         }
         const count = Number(data.checkedCount || 0);
+        const synced = Number(data.syncedVersionsCount || 0);
+        const syncSuffix =
+          synced > 0
+            ? ` (${synced} versão${synced > 1 ? "ões" : ""} sincronizada${synced > 1 ? "s" : ""})`
+            : "";
         setUptimeFeedback(
           count > 0
-            ? `Uptime verificado em ${count} produto${count > 1 ? "s" : ""} e gravado no D1.`
+            ? `Uptime verificado em ${count} produto${count > 1 ? "s" : ""}${syncSuffix} e gravado no D1.`
             : "Nenhum produto com health_url HTTPS configurada para testar."
         );
       }

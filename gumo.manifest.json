@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0",
+  "id": "gumo-nucleo",
+  "name": "Gumô Núcleo",
+  "category": "hq-interno",
+  "visibility": "internal",
+  "version": "1.0.0",
+  "status": "producao",
+  "accentHex": "#7C3AED",
+  "productionUrl": "https://nucleo.gumovibetech.com.br",
+  "healthUrl": "https://nucleo.gumovibetech.com.br/api/health",
+  "repository": "mooyadev/gumo-nucleo",
+  "supportEmail": "gustavo@gumovibetech.com.br",
+  "docs": {
+    "architecture": "docs/ARCHITECTURE.md",
+    "changelog": "docs/CHANGELOG.md",
+    "decisions": "docs/DECISIONS.md"
+  }
+}

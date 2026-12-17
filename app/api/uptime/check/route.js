@@ -1,44 +1,8 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { getReadyDb, listProducts, recordProductUptime } from "@/lib/db";
+import { probeProductHealth } from "@/lib/health";
 import { calculateProductHealthSummary, isSafeHttpsUrl } from "@/lib/metrics";
-
-const UPTIME_TIMEOUT_MS = 5000;
-
-async function probeProduct(product) {
-  const startedAt = Date.now();
-  const checkedAt = new Date().toISOString();
-
-  try {
-    const response = await fetch(product.health_url, {
-      method: "GET",
-      redirect: "follow",
-      cache: "no-store",
-      signal: AbortSignal.timeout(UPTIME_TIMEOUT_MS),
-      headers: {
-        "User-Agent": "GumoNucleo-UptimeMonitor/1.0",
-      },
-    });
-    // Descarta corpo sem bufferizar em memória (boas práticas Cloudflare Workers)
-    if (response.body && typeof response.body.cancel === "function") {
-      await response.body.cancel().catch(() => {});
-    }
-
-    return {
-      id: product.id,
-      httpStatus: response.status,
-      latencyMs: Math.max(1, Date.now() - startedAt),
-      checkedAt,
-    };
-  } catch {
-    return {
-      id: product.id,
-      httpStatus: 0,
-      latencyMs: Math.max(1, Date.now() - startedAt),
-      checkedAt,
-    };
-  }
-}
 
 export async function POST(request) {
   const user = await getUser();
@@ -73,27 +37,32 @@ export async function POST(request) {
   if (targets.length === 0) {
     return NextResponse.json({
       checkedCount: 0,
+      syncedVersionsCount: 0,
       products,
       summary: calculateProductHealthSummary(products),
     });
   }
 
-  const results = await Promise.all(targets.map((product) => probeProduct(product)));
+  const results = await Promise.all(targets.map((product) => probeProductHealth(product)));
 
+  let syncedVersionsCount = 0;
   await Promise.all(
-    results.map((result) =>
-      recordProductUptime(db, result.id, {
+    results.map((result) => {
+      if (result.version) syncedVersionsCount += 1;
+      return recordProductUptime(db, result.id, {
         httpStatus: result.httpStatus,
         latencyMs: result.latencyMs,
         checkedAt: result.checkedAt,
-      })
-    )
+        version: result.version,
+      });
+    })
   );
 
   const updatedProducts = await listProducts(db);
 
   return NextResponse.json({
     checkedCount: results.length,
+    syncedVersionsCount,
     results,
     products: updatedProducts,
     summary: calculateProductHealthSummary(updatedProducts),
