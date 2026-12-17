@@ -365,7 +365,7 @@ export function InfraManager({
                 <input
                   id="prod-url"
                   className="input mono"
-                  placeholder="https://produto.workers.dev"
+                  placeholder="https://produto.gumovibetech.com.br"
                   value={newProduct.prod_url}
                   onChange={(e) => setNewProduct({ ...newProduct, prod_url: e.target.value })}
                 />
@@ -375,7 +375,7 @@ export function InfraManager({
                 <input
                   id="prod-health"
                   className="input mono"
-                  placeholder="https://produto.workers.dev/api/health"
+                  placeholder="https://produto.gumovibetech.com.br/api/health"
                   value={newProduct.health_url}
                   onChange={(e) => setNewProduct({ ...newProduct, health_url: e.target.value })}
                 />

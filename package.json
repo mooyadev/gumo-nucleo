@@ -12,7 +12,8 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
-    "test": "node --test tests/onda1.test.mjs tests/onda2.test.mjs tests/onda3.test.mjs tests/onda4.test.mjs tests/onda5.test.mjs tests/pwa.test.mjs"
+    "guard": "node scripts/gumo-guard.mjs",
+    "test": "node --test tests/onda1.test.mjs tests/onda2.test.mjs tests/onda3.test.mjs tests/onda4.test.mjs tests/onda5.test.mjs tests/pwa.test.mjs tests/governance.test.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.0",

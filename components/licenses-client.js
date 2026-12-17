@@ -118,7 +118,7 @@ export function LicensesClient({
 
   // Chave pública + Snippets + Testador da API
   const [snippetTab, setSnippetTab] = useState("web");
-  const [originUrl, setOriginUrl] = useState("https://gumo-nucleo.workers.dev");
+  const [originUrl, setOriginUrl] = useState("https://nucleo.gumovibetech.com.br");
   const [testerKey, setTesterKey] = useState(initialLicenses[0]?.license_key || "");
   const [testerProduct, setTesterProduct] = useState(
     initialLicenses[0]?.product_slug || "gumo-flow"

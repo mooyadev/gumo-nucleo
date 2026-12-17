@@ -1,0 +1,63 @@
+# Arquitetura — Gumô Núcleo
+
+> **Produto:** Gumô Núcleo (`gumo-nucleo`) · **Categoria:** HQ Interno (`visibility: "internal"`)  
+> **Produção:** `https://nucleo.gumovibetech.com.br` · **Health:** `https://nucleo.gumovibetech.com.br/api/health`  
+> **Repositório:** `mooyadev/gumo-nucleo` · **Responsável:** `gustavo@gumovibetech.com.br`
+
+---
+
+## 1. Visão Geral
+
+O **Gumô Núcleo** é a central operacional interna e exclusiva do fundador da **Gumô Vibe Tech**. Construído em **JavaScript puro (`.js`)**, **Next.js 15 (App Router)** e **React 19**, roda na borda da **Cloudflare Workers** via `@opennextjs/cloudflare` com persistência em **Cloudflare D1** (`gumo-nucleo-db`, binding `DB`) e armazenamento de mídia em **Cloudflare R2** (`gumo-nucleo-assets`, binding `ASSETS_BUCKET`), além de experiência **PWA Mobile-First** instalável em Android e iOS.
+
+---
+
+## 2. Stack e Infraestrutura
+
+| Camada | Tecnologia | Localização |
+| --- | --- | --- |
+| Framework web | Next.js 15 (App Router) + React 19 | `app/`, `components/` |
+| Runtime de borda | Cloudflare Workers (`keep_vars: true`) via `@opennextjs/cloudflare` | `wrangler.jsonc`, `open-next.config.ts` |
+| Banco relacional | Cloudflare D1 (`binding: DB`, `SCHEMA_VERSION = 5`, zero `PRAGMA `) | `lib/db.js` |
+| Armazenamento de arquivos | Cloudflare R2 (`binding: ASSETS_BUCKET`) | `lib/assets-engine.js`, `app/api/assets/` |
+| Autenticação | Google OAuth 2.0 + allowlist `ALLOWED_EMAILS` + cookie `HttpOnly` HMAC-SHA256 | `lib/auth-core.js`, `lib/auth.js`, `app/api/auth/` |
+| Criptografia de licenças | Ed25519 via Web Crypto API (tokens assinados Web + Desktop) | `lib/licenses-crypto.js`, `lib/licenses-engine.js` |
+| Financeiro & Pix | Cálculo real de MRR/Lucro + Pix BR Code EMV puro | `lib/metrics.js`, `lib/pix.js`, `lib/clients-engine.js` |
+| Inteligência Artificial | Gemini Interactions API v1 + retry 503/429 + Markdown seguro | `lib/gumo-ia.js`, `lib/markdown.js`, `components/gumo-ia-drawer.js` |
+| PWA Mobile-First | Manifest, ícones PNG 04A, Service Worker network-only para `/api/*`, offline fallback | `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `components/pwa-register.js` |
+| Governança & CI | Manifesto + Gumô Guard + GitHub Actions | `gumo.manifest.json`, `scripts/gumo-guard.mjs`, `.github/workflows/gumo-guard.yml` |
+
+---
+
+## 3. Módulos Entregues (Ondas 1 a 5 + PWA + Bloco 1)
+
+| Onda | Rota(s) | Capacidades |
+| --- | --- | --- |
+| **Onda 1 — Fundação & Cockpit** | `/`, `/login`, `/infra`, `POST /api/uptime/check`, `/api/products`, `/api/infra-costs` | Login 50/50 com canvas cinético 04A, tema Dark H2 + Claro sem flash, 4 KPIs reais (MRR, Infra, Lucro Líquido, Saúde), monitoramento de uptime (timeout 5s) com sincronização automática de versão, CRUD de Produtos e Custos de Infra, Busca Global (`⌘K`). |
+| **Onda 2 — Motor de Licenças Ed25519** | `/licencas`, `/api/licenses/*`, `/api/licenses/verify`, `/api/licenses/public-key` | Emissão de licenças Web e Desktop assinadas em Ed25519, auto-bind de `machine_id`, revogação/reativação, extensão, trilha de auditoria (`license_events`), snippets de integração e testador ao vivo. |
+| **Onda 3 — Clientes, MRR, Pix & Propostas** | `/clientes`, `/proposta/[slug]`, `/api/clients`, `/api/invoices`, `/api/pix-config`, `/api/proposals/*` | Carteira real de clientes (zero seed fictício), MRR real (`monthly` + `yearly / 12`), geração em lote de faturas com Pix BR Code EMV, baixa de pagamentos e portal público de propostas comerciais com aceite e conversão em cliente ativo. |
+| **Onda 4 — Brand Kit R2 & Estúdio de Conteúdo** | `/ativos`, `/conteudo`, `/api/assets/*`, `/api/content/*` | Upload, organização por produto/categoria e download de ativos de marca em Cloudflare R2 (`ASSETS_BUCKET`) + pipeline editorial de conteúdo com gerador de brief v2.7 (`formatMuseBrief`). |
+| **Onda 5 — Córtex, Pilotos, Radar, Simulador & Gumô IA** | `/cortex`, `/api/cortex/*`, `POST /api/ai/chat` | Córtex de ideias com score determinístico Impacto × Esforço, triagem de feedbacks de pilotos (com gerador de prompt estruturado), Radar de Concorrentes, Simulador de Precificação (MRR/ARR/Margem/Break-even) e gaveta contextual **Gumô IA** com Markdown seguro e retry 503/429. |
+| **PWA Mobile-First** | `/manifest.webmanifest`, `/sw.js`, `/offline.html` | App instalável em Android e iOS (`apple-touch-icon`, `display: standalone`), bottom navigation fixa (`Cockpit`, `Clientes`, `Conteúdo`, `Córtex`), gaveta IA `100dvh` e cabeçalhos `public/_headers`. |
+| **Bloco 1 — Governança & Auto-Sync** | `GET /api/health`, `POST /api/uptime/check`, `gumo.manifest.json`, `scripts/gumo-guard.mjs` | Endpoint público de health sem dados privados, sincronização automática da coluna `version` no D1 ao checar `health_url` JSON (com fallback gracioso para HTML/texto), domínios `*.gumovibetech.com.br` e guardrails automatizados no CI. |
+
+---
+
+## 4. Modelo de Dados (Cloudflare D1 — `SCHEMA_VERSION = 5`)
+
+Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero `PRAGMA `**) com deduplicação de concorrência em cold start (`initializedDbs` / `inFlightMigrations`):
+
+- **v1:** `app_meta`, `products`, `infra_costs`
+- **v2:** `licenses`, `license_events`
+- **v3:** `clients`, `invoices`, `proposals`
+- **v4:** `brand_assets`, `content_items`
+- **v5:** `ideas`, `pilot_feedbacks`, `competitors`, `pricing_scenarios`
+
+---
+
+## 5. Identidade Visual e Proteções
+
+- **Paleta v2.7 (H2):** `#09090F` / `#12131F` / `#7C3AED` / `#06B6D4`.
+- **Símbolo oficial 04A:** 4 paths exatos em `components/brand-marks.js`, `app/icon.svg`, `public/favicon.svg`, `components/login-kinetic-canvas.js` e `public/offline.html`.
+- **Marca Gumô IA:** `BrandIconGumoIA` em `components/brand-marks.js`.
+- **Segurança:** zero `PRAGMA `, zero `dangerouslySetInnerHTML`, proteção SSRF (`isSafeHttpsUrl`) no monitor de uptime e validação estrita de `ALLOWED_EMAILS`.
