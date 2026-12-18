@@ -3,14 +3,13 @@ import { getUser } from "@/lib/auth";
 import { getSafeCloudflareEnv } from "@/lib/cloudflare-env";
 import { getReadyDb, listProducts } from "@/lib/db";
 import {
-  DEFAULT_FLOW_AI_USAGE_URL,
   buildGovernanceMatrix,
   getCurrentMonthKey,
   listAiTelemetrySnapshots,
   listRegistrySyncs,
   normalizeMonthKey,
   summarizeAiTelemetry,
-  syncFlowAiUsage,
+  syncAllAiUsage,
 } from "@/lib/governance-engine";
 
 export const dynamic = "force-dynamic";
@@ -70,22 +69,23 @@ export async function POST(request) {
   }
 
   const cfEnv = await getSafeCloudflareEnv();
-  const syncToken =
-    (typeof cfEnv?.NUCLEO_SYNC_TOKEN === "string" && cfEnv.NUCLEO_SYNC_TOKEN.trim()) ||
-    (typeof process.env?.NUCLEO_SYNC_TOKEN === "string" && process.env.NUCLEO_SYNC_TOKEN.trim()) ||
+  const readEnv = (key) =>
+    (typeof cfEnv?.[key] === "string" && cfEnv[key].trim()) ||
+    (typeof process.env?.[key] === "string" && process.env[key].trim()) ||
     "";
-  const flowUsageUrl =
-    (typeof cfEnv?.FLOW_AI_USAGE_URL === "string" && cfEnv.FLOW_AI_USAGE_URL.trim()) ||
-    (typeof process.env?.FLOW_AI_USAGE_URL === "string" && process.env.FLOW_AI_USAGE_URL.trim()) ||
-    DEFAULT_FLOW_AI_USAGE_URL;
+  const syncToken = readEnv("NUCLEO_SYNC_TOKEN");
 
   const monthKey = normalizeMonthKey(body?.monthKey || body?.month || "", new Date()) || getCurrentMonthKey();
 
-  const result = await syncFlowAiUsage({
+  // Flow + Bid: falha num produto não impede o outro (os erros voltam em `errors`).
+  const result = await syncAllAiUsage({
     db,
-    flowUsageUrl,
     syncToken,
     monthKey,
+    env: {
+      FLOW_AI_USAGE_URL: readEnv("FLOW_AI_USAGE_URL"),
+      BID_AI_USAGE_URL: readEnv("BID_AI_USAGE_URL"),
+    },
   });
 
   if (!result.ok) {
@@ -93,6 +93,7 @@ export async function POST(request) {
       {
         error: result.error,
         configured: result.configured,
+        errors: result.errors,
       },
       { status: result.statusCode || 502 }
     );
@@ -102,6 +103,10 @@ export async function POST(request) {
     ok: true,
     monthKey: result.monthKey,
     syncedCount: result.syncedCount,
+    syncedByProduct: Object.fromEntries(
+      Object.entries(result.results).map(([key, r]) => [key, r.ok ? r.syncedCount : null])
+    ),
+    errors: result.errors,
     telemetry: result.summary,
   });
 }
