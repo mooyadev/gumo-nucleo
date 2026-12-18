@@ -15,6 +15,7 @@ import {
   toClientMonthlyMrrCents,
 } from "@/lib/metrics";
 import { DEFAULT_PIX_CONFIG, PIX_KEY_TYPES, generatePixBrCode } from "@/lib/pix";
+import { useConfirmDialog } from "@/components/confirm-dialog";
 
 const CLIENT_STATUS_META = {
   active: { label: "Ativo", className: "pill-success" },
@@ -132,6 +133,7 @@ export function ClientsClient({
   dbReady = true,
   dbError = null,
 }) {
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [activeTab, setActiveTab] = useState("clientes");
   const [clients, setClients] = useState(initialClients);
   const [invoices, setInvoices] = useState(initialInvoices);
@@ -175,9 +177,9 @@ export function ClientsClient({
   const [readyToProvisionClient, setReadyToProvisionClient] = useState(null);
   const [provisionModalClient, setProvisionModalClient] = useState(null);
   const [provisionForm, setProvisionForm] = useState({
-    mode: "license",
+    mode: "bid_tenant",
     product_slug: "gumo-bid",
-    license_type: "desktop",
+    license_type: "web",
     plan: "pro",
     max_seats: 1,
     validityDays: "365",
@@ -388,8 +390,8 @@ export function ClientsClient({
     if (!client) return;
     const isFlow = client.product_slug === "gumo-flow";
     const isBid = client.product_slug === "gumo-bid";
-    const isDesktopProd =
-      client.product_slug === "gumo-bid" || client.product_slug === "gumo-lances";
+    // Gumô Bid é 100% nuvem (licença Web); só o slug legado gumo-lances é Desktop.
+    const isDesktopProd = client.product_slug === "gumo-lances";
     const rawPlan = String(client.plan_name || "pro").toLowerCase();
     const normalizedPlan = ["trial", "starter", "pro", "enterprise"].includes(rawPlan)
       ? rawPlan
@@ -435,7 +437,35 @@ export function ClientsClient({
     setFeedback({ type: "", text: "" });
 
     let requestBody;
-    if (provisionForm.mode === "bid_tenant") {
+    if (provisionForm.mode === "flow_tenant") {
+      const cleanTenantName = provisionForm.tenant_name.trim();
+      const cleanOwnerEmail = provisionForm.owner_email.trim().toLowerCase();
+      const quota = Math.round(Number(provisionForm.messages_limit));
+      if (!cleanTenantName) {
+        setProvisionError("Informe o nome da empresa para provisionar no Gumô Flow.");
+        return;
+      }
+      if (!cleanOwnerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanOwnerEmail)) {
+        setProvisionError("Informe um e-mail válido para o responsável antes de provisionar no Gumô Flow.");
+        return;
+      }
+      if (!Number.isFinite(quota) || quota < 1) {
+        setProvisionError("Informe a cota mensal da Gumô IA (número inteiro maior que zero).");
+        return;
+      }
+      requestBody = {
+        mode: "flow_tenant",
+        tenantName: cleanTenantName,
+        cnpj: provisionForm.cnpj.trim(),
+        ownerName: provisionForm.owner_name.trim() || cleanTenantName,
+        ownerEmail: cleanOwnerEmail,
+        ai_monthly_limit: quota,
+        sendInviteEmail: Boolean(provisionForm.send_invite_email),
+        issue_web_license: Boolean(provisionForm.issue_web_license),
+        plan: provisionForm.plan,
+        max_seats: Number(provisionForm.max_seats) || 3,
+      };
+    } else if (provisionForm.mode === "bid_tenant") {
       const cleanTenantName = provisionForm.tenant_name.trim();
       const cleanOwnerEmail = provisionForm.owner_email.trim().toLowerCase();
       if (!cleanTenantName) {
@@ -511,7 +541,22 @@ export function ClientsClient({
             : " E-mail de boas-vindas não enviado (acesso disponível via Google/Microsoft ou recuperação de senha).";
           successText = `${baseMsg}${emailMsg}`;
         } else if (data.mode === "flow_tenant") {
-          successText = `Tenant Gumô Flow "${data.telemetrySnapshot?.tenant_name || provisionModalClient.name}" provisionado com cota de ${data.telemetrySnapshot?.messages_limit || 200} msgs/mês da Gumô IA.`;
+          const flow = data.flowProvision;
+          if (!flow?.companyId) {
+            // Sem confirmação do Flow (companyId) não há sucesso a mostrar.
+            const errMsg = "O Gumô Flow não confirmou o provisionamento. Tente novamente.";
+            setProvisionResult(null);
+            setProvisionError(errMsg);
+            setFeedback({ type: "danger", text: errMsg });
+            return;
+          }
+          const baseMsg = flow.alreadyExisted
+            ? `Empresa "${flow.tenantName}" (#${flow.companyId}) já existia no Gumô Flow e foi vinculada sem duplicação.`
+            : `Empresa "${flow.tenantName}" (#${flow.companyId}) criada no Gumô Flow.`;
+          const emailMsg = flow.inviteEmailSent
+            ? ` Convite enviado para ${flow.ownerEmail}.`
+            : " Convite não enviado (já tinha senha, convite pendente ou Resend não configurado).";
+          successText = `${baseMsg} Cota Gumô IA: ${flow.aiMonthlyLimit} msgs/mês.${emailMsg}`;
         } else {
           successText = `Licença Ed25519 ${data.license?.license_key || ""} emitida e vinculada a "${provisionModalClient.name}".`;
         }
@@ -530,21 +575,74 @@ export function ClientsClient({
 
   const handleDeleteClient = async (client) => {
     if (busyId) return;
+    setBusyId(client.id);
+    setFeedback({ type: "", text: "" });
+
+    // Mostra o que a exclusão afeta antes de confirmar (cobranças, propostas, licença e tenants).
+    let impact = null;
+    try {
+      const res = await fetch(`/api/clients/${encodeURIComponent(client.id)}`, { cache: "no-store" });
+      if (res.ok) impact = (await res.json())?.impact || null;
+    } catch {
+      impact = null;
+    }
+    setBusyId("");
+
+    if (impact?.paidInvoices > 0) {
+      setFeedback({
+        type: "danger",
+        text: `"${client.name}" tem ${impact.paidInvoices} cobrança(s) paga(s) no histórico financeiro e não pode ser excluído. Marque o cliente como "Cancelado (churn)" para preservar a receita recebida.`,
+      });
+      return;
+    }
+
+    const details = [];
+    if (impact?.unpaidInvoices > 0) {
+      details.push(`${impact.unpaidInvoices} cobrança(s) Pix em aberto serão excluídas junto (nenhuma fica órfã).`);
+    }
+    if (impact?.proposals > 0) {
+      details.push(`${impact.proposals} proposta(s) serão mantidas, sem vínculo com o cliente.`);
+    }
+    if (impact?.license) {
+      details.push(
+        `A licença ${impact.license.license_key || impact.license.id}${
+          impact.license.status ? ` (${impact.license.status})` : ""
+        } NÃO é revogada automaticamente — revogue em Licenças se o cliente não deve mais usá-la.`
+      );
+    }
+    if (impact?.bidTenant) {
+      details.push(`O tenant ${impact.bidTenant.tenantId} continua ativo no Gumô Bid.`);
+    }
+    if (impact?.flowTenant) {
+      details.push(`A empresa #${impact.flowTenant.companyId} continua ativa no Gumô Flow.`);
+    }
+
     if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Excluir o cliente "${client.name}"? Esta ação não pode ser desfeita.`)
+      !(await confirmAction({
+        title: `Excluir o cliente "${client.name}"?`,
+        message: "Esta ação não pode ser desfeita.",
+        details,
+        confirmLabel: "Excluir cliente",
+        tone: "danger",
+      }))
     ) {
       return;
     }
+
     setBusyId(client.id);
-    setFeedback({ type: "", text: "" });
     try {
-      const res = await fetch(`/api/clients/${client.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/clients/${encodeURIComponent(client.id)}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) {
         setFeedback({ type: "danger", text: data?.error || "Erro ao excluir cliente." });
       } else {
-        setFeedback({ type: "info", text: `Cliente "${client.name}" removido.` });
+        const extras = [];
+        if (data?.removedInvoices > 0) extras.push(`${data.removedInvoices} cobrança(s) em aberto excluída(s)`);
+        if (Array.isArray(data?.warnings) && data.warnings.length > 0) extras.push(...data.warnings);
+        setFeedback({
+          type: data?.warnings?.length ? "warning" : "info",
+          text: `Cliente "${client.name}" removido.${extras.length ? ` ${extras.join(" ")}` : ""}`,
+        });
         await refreshAll();
       }
     } catch {
@@ -711,12 +809,7 @@ export function ClientsClient({
     const label = `${inv.client_name || "cliente sem cadastro"} · ${formatBRLFromCents(
       inv.amount_cents
     )}${inv.reference_month ? ` · ${inv.reference_month}` : ""}`;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Excluir a cobrança Pix (${label})? Esta ação não pode ser desfeita.`)
-    ) {
-      return;
-    }
+    if (!(await confirmAction({ title: "Excluir a cobrança Pix?", message: `${label}. Esta ação não pode ser desfeita.`, confirmLabel: "Excluir cobrança", tone: "danger" }))) return;
     setBusyId(inv.id);
     setFeedback({ type: "", text: "" });
     try {
@@ -869,12 +962,7 @@ export function ClientsClient({
 
   const handleDeleteProposal = async (proposal) => {
     if (busyId) return;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Excluir a proposta "${proposal.title}"?`)
-    ) {
-      return;
-    }
+    if (!(await confirmAction({ title: `Excluir a proposta "${proposal.title}"?`, message: "O link público /proposta deixa de funcionar. Esta ação não pode ser desfeita.", confirmLabel: "Excluir proposta", tone: "danger" }))) return;
     setBusyId(proposal.id);
     setFeedback({ type: "", text: "" });
     try {
@@ -2759,9 +2847,9 @@ export function ClientsClient({
                     </div>
                   </div>
                 ) : (
-                  <div className="form-grid">
+                  <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
                     <div className="field">
-                      <label htmlFor="prov-tenant">Nome do Tenant (Gumô Flow)</label>
+                      <label htmlFor="prov-tenant">Empresa no Gumô Flow *</label>
                       <input
                         id="prov-tenant"
                         className="input"
@@ -2770,21 +2858,70 @@ export function ClientsClient({
                         onChange={(e) =>
                           setProvisionForm({ ...provisionForm, tenant_name: e.target.value })
                         }
+                        placeholder="Ex.: Distribuidora Boa Safra"
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="prov-quota">Cota Mensal Gumô IA (msgs/mês)</label>
+                      <label htmlFor="prov-flow-cnpj">CNPJ (opcional)</label>
+                      <input
+                        id="prov-flow-cnpj"
+                        className="input mono"
+                        value={provisionForm.cnpj}
+                        onChange={(e) => setProvisionForm({ ...provisionForm, cnpj: e.target.value })}
+                        placeholder="00.000.000/0001-00"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-flow-owner-name">Nome do Responsável (Dono)</label>
+                      <input
+                        id="prov-flow-owner-name"
+                        className="input"
+                        value={provisionForm.owner_name}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, owner_name: e.target.value })
+                        }
+                        placeholder="Ex.: Marina Alves"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-flow-owner-email">E-mail do Responsável (Dono) *</label>
+                      <input
+                        id="prov-flow-owner-email"
+                        type="email"
+                        className="input"
+                        required
+                        value={provisionForm.owner_email}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, owner_email: e.target.value })
+                        }
+                        placeholder="responsavel@empresa.com.br"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-quota">Cota mensal Gumô IA da empresa (msgs/mês)</label>
                       <input
                         id="prov-quota"
                         type="number"
-                        min={10}
-                        max={10000}
+                        min={1}
+                        max={100000}
                         className="input mono"
                         value={provisionForm.messages_limit}
                         onChange={(e) =>
                           setProvisionForm({ ...provisionForm, messages_limit: e.target.value })
                         }
                       />
+                    </div>
+                    <div className="field" style={{ gridColumn: "1 / -1" }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={provisionForm.send_invite_email}
+                          onChange={(e) =>
+                            setProvisionForm({ ...provisionForm, send_invite_email: e.target.checked })
+                          }
+                        />
+                        <span>Enviar e-mail de boas-vindas com link de criação de senha (Resend · 48h)</span>
+                      </label>
                     </div>
                     <div className="field" style={{ gridColumn: "1 / -1" }}>
                       <label
@@ -2900,9 +3037,20 @@ export function ClientsClient({
                         </button>
                       </div>
                     )}
+                    {provisionResult.flowProvision && (
+                      <div style={{ marginBottom: 8 }}>
+                        <strong>
+                          {provisionResult.flowProvision.alreadyExisted
+                            ? "Empresa já existente no Gumô Flow:"
+                            : "Empresa criada no Gumô Flow:"}
+                        </strong>{" "}
+                        <code className="mono">#{provisionResult.flowProvision.companyId}</code> ·{" "}
+                        {provisionResult.flowProvision.ownerEmail}
+                      </div>
+                    )}
                     {provisionResult.telemetrySnapshot && (
                       <div style={{ marginTop: provisionResult.license ? 8 : 0 }}>
-                        <strong>Tenant Flow registrado:</strong>{" "}
+                        <strong>Cota Gumô IA registrada:</strong>{" "}
                         {provisionResult.telemetrySnapshot.tenant_name} · Cota{" "}
                         <span className="mono">
                           {provisionResult.telemetrySnapshot.messages_used}/
@@ -2955,11 +3103,13 @@ export function ClientsClient({
                   {provisioning
                     ? provisionForm.mode === "bid_tenant"
                       ? "Provisionando no Bid..."
+                      : provisionForm.mode === "flow_tenant"
+                      ? "Provisionando no Flow..."
                       : "Provisionando..."
                     : provisionForm.mode === "bid_tenant"
                     ? "Provisionar no Gumô Bid"
                     : provisionForm.mode === "flow_tenant"
-                    ? "Registrar Tenant + Cota IA"
+                    ? "Provisionar no Gumô Flow"
                     : "Emitir Licença Ed25519"}
                 </button>
               </div>
@@ -2967,6 +3117,7 @@ export function ClientsClient({
           </div>
         );
       })()}
+      {confirmDialog}
     </div>
   );
 }

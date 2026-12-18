@@ -8,6 +8,7 @@ import {
   toMonthlyCostCents,
 } from "@/lib/metrics";
 import { MonitorPanel } from "@/components/monitor-panel";
+import { useConfirmDialog } from "@/components/confirm-dialog";
 
 const EMPTY_PRODUCT = {
   name: "",
@@ -61,6 +62,7 @@ export function InfraManager({
   dbReady = true,
   dbError = null,
 }) {
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [activeTab, setActiveTab] = useState("products");
   const [products, setProducts] = useState(initialProducts);
   const [infraCosts, setInfraCosts] = useState(initialInfraCosts);
@@ -107,16 +109,24 @@ export function InfraManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        notify("danger", data?.error || "Não foi possível sincronizar o uso da Gumô IA no Flow.");
+        notify("danger", data?.error || "Não foi possível sincronizar o uso da Gumô IA (Flow + Bid).");
       } else {
         if (data?.telemetry) setAiTelemetry(data.telemetry);
+        const perProduct = data?.syncedByProduct || {};
+        const parts = [
+          perProduct.flow === null ? "Flow indisponível" : `Flow: ${perProduct.flow ?? 0}`,
+          perProduct.bid === null ? "Bid indisponível" : `Bid: ${perProduct.bid ?? 0}`,
+        ];
+        const partial = Array.isArray(data?.errors) && data.errors.length > 0;
         notify(
-          "info",
-          `Consumo Gumô IA sincronizado (${data.syncedCount} empresa(s) no mês ${data.monthKey}).`
+          partial ? "danger" : "info",
+          `Consumo Gumô IA sincronizado no mês ${data.monthKey} (${parts.join(" · ")} empresa(s)).${
+            partial ? ` ${data.errors.map((e) => e.error).join(" ")}` : ""
+          }`
         );
       }
     } catch {
-      notify("danger", "Falha de rede ao sincronizar telemetria IA do Gumô Flow.");
+      notify("danger", "Falha de rede ao sincronizar telemetria IA do Flow e do Bid.");
     } finally {
       setSyncingFlowAi(false);
     }
@@ -221,7 +231,7 @@ export function InfraManager({
 
   const handleDeleteProduct = async (product) => {
     if (busy) return;
-    if (!window.confirm(`Excluir o produto “${product.name}” do catálogo D1?`)) return;
+    if (!(await confirmAction({ title: `Excluir o produto “${product.name}”?`, message: "O produto sai do catálogo do Núcleo (monitoramento e governança). Esta ação não pode ser desfeita.", confirmLabel: "Excluir produto", tone: "danger" }))) return;
 
     setBusy(true);
     notify("", "");
@@ -323,7 +333,7 @@ export function InfraManager({
 
   const handleDeleteCost = async (cost) => {
     if (busy) return;
-    if (!window.confirm(`Excluir o custo “${cost.name}” do D1?`)) return;
+    if (!(await confirmAction({ title: `Excluir o custo “${cost.name}”?`, message: "O custo deixa de entrar no cálculo de infraestrutura e no lucro líquido.", confirmLabel: "Excluir custo", tone: "danger" }))) return;
 
     setBusy(true);
     notify("", "");
@@ -1235,9 +1245,10 @@ export function InfraManager({
                   Consumo Gumô IA no Mês ({aiTelemetry?.monthKey || "atual"})
                 </h2>
                 <p className="section-desc">
-                  Telemetria agregada por produto e empresa cliente (sem conteúdo de conversas).
-                  Alerta automático ao atingir <strong>&ge; 80%</strong> da cota mensal (
-                  <span className="mono">200 msgs/mês</span>).
+                  Telemetria do Gumô Flow e do Gumô Bid por empresa cliente (ID estável, sem
+                  conteúdo de conversas), sincronizada automaticamente a cada 15 min. Alerta ao
+                  atingir <strong>&ge; 80%</strong> da cota mensal — a definida no provisionamento
+                  ou, sem ela, o padrão do produto.
                 </p>
               </div>
               <button
@@ -1246,7 +1257,7 @@ export function InfraManager({
                 disabled={syncingFlowAi || !dbReady}
                 onClick={handleSyncFlowAiUsage}
               >
-                {syncingFlowAi ? "Sincronizando Flow..." : "Sincronizar uso do Flow"}
+                {syncingFlowAi ? "Sincronizando Flow + Bid..." : "Sincronizar agora (Flow + Bid)"}
               </button>
             </div>
 
@@ -1274,7 +1285,7 @@ export function InfraManager({
               <div className="license-empty">
                 <p style={{ margin: 0 }}>
                   Nenhum consumo mensal da Gumô IA registrado ainda. Clique em{" "}
-                  <strong>Sincronizar uso do Flow</strong> ou provisione um cliente do Gumô Flow em{" "}
+                  <strong>Sincronizar agora (Flow + Bid)</strong> ou provisione um cliente do Gumô Flow em{" "}
                   <code className="mono">/clientes</code>.
                 </p>
               </div>
@@ -1305,7 +1316,14 @@ export function InfraManager({
 
                       return (
                         <tr key={item.id}>
-                          <td style={{ fontWeight: 600 }}>{item.tenant_name}</td>
+                          <td style={{ fontWeight: 600 }}>
+                            {item.tenant_name}
+                            {item.tenant_ref ? (
+                              <span className="mono" style={{ display: "block", fontSize: 11, fontWeight: 500, color: "var(--text-secondary)" }}>
+                                ID {item.tenant_ref}
+                              </span>
+                            ) : null}
+                          </td>
                           <td>
                             <span className="pill">{productName}</span>
                           </td>
@@ -1320,8 +1338,9 @@ export function InfraManager({
                                 marginBottom: 4,
                               }}
                             >
-                              <span>
+                              <span title={item.limit_locked ? "Cota definida no provisionamento (preservada na sincronização)" : item.limit_source === "default" ? "Cota padrão do produto" : undefined}>
                                 {item.messages_used} / {item.messages_limit} msgs
+                                {item.limit_locked ? " · provisionada" : ""}
                               </span>
                               <strong>{item.usagePct}%</strong>
                             </div>
@@ -1366,6 +1385,7 @@ export function InfraManager({
           </section>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

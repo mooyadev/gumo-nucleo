@@ -1,6 +1,11 @@
 import { cookies } from "next/headers";
 import { PwaRegister } from "@/components/pwa-register";
-import { THEME_COOKIE_NAME, normalizeTheme } from "@/lib/theme";
+import {
+  THEME_COOKIE_NAME,
+  THEME_SCHEME_COOKIE_NAME,
+  normalizeThemePref,
+  resolveEffectiveTheme,
+} from "@/lib/theme";
 import "./globals.css";
 
 // Fontes oficiais via Google Fonts (<link>) em vez de next/font/google:
@@ -53,12 +58,15 @@ export const metadata = {
 
 export default async function RootLayout({ children }) {
   const cookieStore = await cookies();
-  const theme = normalizeTheme(cookieStore.get(THEME_COOKIE_NAME)?.value);
+  const themePref = normalizeThemePref(cookieStore.get(THEME_COOKIE_NAME)?.value);
+  // Automático: usa a última leitura do aparelho (cookie) e o cliente corrige ao vivo.
+  const theme = resolveEffectiveTheme(themePref, cookieStore.get(THEME_SCHEME_COOKIE_NAME)?.value);
 
   return (
     <html
       lang="pt-BR"
       data-theme={theme}
+      data-theme-pref={themePref}
       suppressHydrationWarning
     >
       <head>

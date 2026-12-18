@@ -175,15 +175,12 @@ textarea:focus-visible {
   line-height: 0;
 }
 
-/* Wordmark oficial: "Gumô" 700 (circunflexo #7C3AED) + "Núcleo" 300 neutro */
+/* Wordmark oficial em SVG (paridade vetorial com Flow/Bid): "Gumô" 700 em paths com
+   circunflexo #7C3AED + "Núcleo" 400 na mesma cor neutra (components/brand-marks.js). */
 .brand-wordmark {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.28em;
-  font-size: 17px;
-  line-height: 1;
-  letter-spacing: -0.025em;
-  white-space: nowrap;
+  display: block;
+  flex: 0 0 auto;
+  overflow: visible;
   color: var(--text);
 }
 
@@ -191,24 +188,8 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
-.brand-wordmark-o {
-  position: relative;
-  display: inline-block;
-}
-
-.brand-wordmark-circ {
-  position: absolute;
-  left: 50%;
-  top: -0.04em;
-  width: 0.44em;
-  height: 0.26em;
-  transform: translateX(-50%);
-  overflow: visible;
-}
-
 .brand-wordmark-nucleo {
-  font-weight: 300;
-  color: var(--text-secondary);
+  font-weight: 400;
 }
 
 .brand-gumo-ia {
@@ -259,7 +240,7 @@ textarea:focus-visible {
 }
 
 .login-left .brand-wordmark-nucleo {
-  color: #9CA3AF;
+  fill: #FFFFFF;
 }
 
 .login-header-bar {
@@ -726,11 +707,6 @@ textarea:focus-visible {
   text-overflow: ellipsis;
 }
 
-.sidebar-footer-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
 
 .sidebar-backdrop {
   display: none;
@@ -1524,7 +1500,9 @@ textarea:focus-visible {
 
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .data-table {
@@ -2888,10 +2866,6 @@ input[type="month"] {
   padding-top: env(safe-area-inset-top);
 }
 
-.table-wrap {
-  max-width: 100%;
-  -webkit-overflow-scrolling: touch;
-}
 
 input[type="month"] {
   max-width: 100%;
@@ -3639,4 +3613,208 @@ body:has(.gw-root) {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* ============================================================================
+   Modal de confirmação v2.7 (components/confirm-dialog.js) — substitui window.confirm
+   ============================================================================ */
+.confirm-backdrop {
+  align-items: center;
+  z-index: 95;
+}
+
+.confirm-dialog {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  padding: 20px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px 14px;
+}
+
+.confirm-dialog-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--accent);
+  background: var(--accent-soft, rgba(124, 58, 237, 0.14));
+}
+
+.confirm-dialog.is-danger .confirm-dialog-icon {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.confirm-dialog-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.confirm-dialog-message p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.confirm-dialog-details {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+  display: grid;
+  gap: 4px;
+}
+
+.confirm-dialog-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 540px) {
+  .confirm-dialog {
+    grid-template-columns: 1fr;
+  }
+  .confirm-dialog-actions .btn {
+    flex: 1;
+  }
+}
+
+/* ============================================================================
+   Menu de perfil da sidebar (v1.3.0): tema Claro / Escuro / Automático + Sair
+   ============================================================================ */
+.sidebar-profile {
+  position: relative;
+}
+
+.sidebar-profile-trigger {
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sidebar-profile-trigger:hover,
+.sidebar-profile-trigger[aria-expanded="true"] {
+  border-color: var(--border-strong);
+}
+
+.sidebar-profile-trigger:focus-visible,
+.sidebar-theme-option:focus-visible,
+.sidebar-profile-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sidebar-profile-trigger .sidebar-user-name,
+.sidebar-profile-trigger .sidebar-user-email {
+  display: block;
+}
+
+.sidebar-profile-chevron {
+  color: var(--text-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.sidebar-profile-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 60;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-profile-menu-head {
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.sidebar-profile-section-label {
+  padding: 0 4px;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+
+.sidebar-theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.sidebar-theme-option {
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-theme-option.is-active {
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.sidebar-profile-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.sidebar-profile-item {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-profile-item:hover:not(:disabled) {
+  background: var(--surface-elevated);
+}
+
+.sidebar-profile-item.is-danger {
+  color: var(--danger);
 }
