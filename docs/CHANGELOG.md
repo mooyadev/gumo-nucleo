@@ -6,6 +6,9 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ## [Não lançado]
 
+### Adicionado
+- **Provisionamento 1-clique no Gumô Bid (`/clientes`):** ação **"Provisionar no Gumô Bid"** na carteira, no detalhe/edição do cliente e no modal 1-clique (`mode: "bid_tenant"` em `POST /api/clients/[id]/provision` + `provisionClientOnBid` em `lib/provisioning-engine.js`), chamando `POST ${env.BID_URL || "https://bid.gumovibetech.com.br"}/api/internal/provision-tenant` autenticado com `Authorization: Bearer <NUCLEO_SYNC_TOKEN>` e `AbortSignal.timeout(15000)`, com feedback claro em pt-BR, selo **"Provisionado no Bid"** responsivo (mobile `390×844` e desktop) e suíte `tests/provision-bid.test.mjs`.
+
 ### Corrigido
 - **`/widget` compacto para 4x2 (AnyWidget/Android):** o app abre a página na altura inteira do celular (~800px), e o layout full-screen (`position: fixed; inset: 0`, fonte em `vh` e grid com `flex: 1`/`1fr`) esticava os 4 cards para fora do recorte. Agora o card fica ancorado no topo com altura natural (~165px: `height: auto`, `padding: 10px 12px`, `gap: 8px`, fonte fixa de 12px, grid `auto auto`, cards com `padding: 7px 10px`). Cabeçalho, Site/Flow/Bid/Docs e o rodapé MRR/Gumô IA/Uptime cabem inteiros nos primeiros 180px, com `body` em `#09090F` e sem scroll (via `body:has(.gw-root)`).
 
