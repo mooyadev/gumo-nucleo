@@ -6,6 +6,9 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ## [Não lançado]
 
+### Corrigido (build)
+- **Build do Next.js 15 quebrado por `next/font` (`TypeError: Cannot read properties of null (reading '1')` em `JetBrains_Mono`, `vercel/next.js#99114`):** `app/layout.js` deixa de importar `next/font/google` e carrega `Plus Jakarta Sans` (300–800) e `JetBrains Mono` (400–600) por `<link rel="preconnect">` + `<link rel="stylesheet">` do Google Fonts no `<head>`. `--font-sans` e `--font-mono` agora são definidas em `:root` de `app/globals.css` (`"Plus Jakarta Sans", sans-serif` e `"JetBrains Mono", monospace`).
+
 ### Adicionado
 - **Provisionamento 1-clique no Gumô Bid (`/clientes`):** ação **"Provisionar no Gumô Bid"** na carteira, no detalhe/edição do cliente e no modal 1-clique (`mode: "bid_tenant"` em `POST /api/clients/[id]/provision` + `provisionClientOnBid` em `lib/provisioning-engine.js`), chamando `POST ${env.BID_URL || "https://bid.gumovibetech.com.br"}/api/internal/provision-tenant` autenticado com `Authorization: Bearer <NUCLEO_SYNC_TOKEN>` e `AbortSignal.timeout(15000)`, com feedback claro em pt-BR, selo **"Provisionado no Bid"** responsivo (mobile `390×844` e desktop) e suíte `tests/provision-bid.test.mjs`.
 

@@ -3,6 +3,12 @@
    Modo Escuro nativo (padrão) + Alternância para Modo Claro via data-theme SSR
    ============================================================================ */
 
+:root {
+  /* Fontes oficiais carregadas por <link> do Google Fonts em app/layout.js */
+  --font-sans: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
