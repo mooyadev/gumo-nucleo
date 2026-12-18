@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   calculateMonthlyInfraCents,
   calculateNetProfitCents,
+  buildUnmonitoredLegend,
   calculateProductHealthSummary,
   formatBRLFromCents,
   isSafeHttpsUrl,
@@ -76,7 +77,9 @@ export function CockpitClient({
   const netProfitCents = calculateNetProfitCents(mrrCents, infraMonthlyCents);
   const health = calculateProductHealthSummary(products);
   const healthAlertCount = health.offlineCount + health.degradedCount;
-  const otherUnmonitoredCount = Math.max(0, health.unmonitoredCount - health.plannedCount);
+  const productionProducts = products.filter((p) => p.status === "producao");
+  const roadmapProducts = products.filter((p) => p.status !== "producao");
+  const unmonitoredLegend = buildUnmonitoredLegend(products);
 
   const activeInfraCount = initialInfraCosts.filter(
     (c) => String(c.status || "").toLowerCase() === "ativo"
@@ -132,6 +135,108 @@ export function CockpitClient({
     }
   };
 
+  const renderProductCard = (product) => {
+    const statusInfo = PRODUCT_STATUS_LABELS[product.status] || {
+      label: product.status || "Planejado",
+      className: "",
+    };
+    const healthBadge = getHealthBadge(product);
+    const isCopied = copiedId === product.id;
+
+    return (
+      <article key={product.id} className="product-card">
+        <div className="product-card-top">
+          <div className="product-identity">
+            <span
+              className="product-accent-dot"
+              style={{
+                backgroundColor: product.accent || "#7C3AED",
+                boxShadow: `0 0 12px ${product.accent || "#7C3AED"}80`,
+              }}
+              aria-hidden="true"
+            />
+            <div>
+              <h3 className="product-name">{product.name}</h3>
+              <div className="product-type">
+                {product.type} · <span className="mono">{product.version}</span>
+              </div>
+            </div>
+          </div>
+          <span className={`pill ${statusInfo.className}`}>
+            <span className="pill-dot" />
+            {statusInfo.label}
+          </span>
+        </div>
+
+        <div className="product-metrics-row">
+          <div>
+            <div className="metric-mini-label">Uptime</div>
+            <div className="metric-mini-value">
+              <span className={`pill ${healthBadge.className}`} style={{ padding: "2px 7px" }}>
+                {healthBadge.label}
+              </span>
+            </div>
+          </div>
+          <div>
+            <div className="metric-mini-label">Latência</div>
+            <div className="metric-mini-value mono">
+              {product.last_latency_ms != null ? `${product.last_latency_ms} ms` : "—"}
+            </div>
+          </div>
+          <div>
+            <div className="metric-mini-label">Último check</div>
+            <div className="metric-mini-value mono" style={{ fontSize: 11 }}>
+              {formatCheckedAt(product.last_checked_at)}
+            </div>
+          </div>
+        </div>
+
+        <div className="product-url-row">
+          <span className="product-url-text mono">
+            {product.prod_url || "URL de produção ainda não definida"}
+          </span>
+          {product.prod_url && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => handleCopyUrl(product)}
+            >
+              {isCopied ? "Copiado ✓" : "Copiar"}
+            </button>
+          )}
+        </div>
+
+        <div className="product-card-actions">
+          <span className="mono" style={{ fontSize: 11.5, color: "var(--text-tertiary)" }}>
+            {product.repo || product.slug}
+          </span>
+          <div style={{ display: "flex", gap: 6 }}>
+            {product.prod_url && (
+              <a
+                href={product.prod_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-sm"
+              >
+                Abrir ↗
+              </a>
+            )}
+            {isSafeHttpsUrl(product.health_url) && dbReady && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={checkingUptime}
+                onClick={() => handleCheckUptime(product.id)}
+              >
+                Ping
+              </button>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -172,8 +277,11 @@ export function CockpitClient({
           </div>
           <div className="kpi-value mono">{formatBRLFromCents(mrrCents)}</div>
           <div className="kpi-meta">
-            Soma real de clientes ativos (mensal + anual ÷ 12) ·{" "}
-            <Link href="/clientes" style={{ color: "var(--accent)", fontWeight: 600 }}>
+            Clientes ativos (mensal + anual ÷ 12) ·{" "}
+            <Link
+              href="/clientes"
+              style={{ color: "var(--accent)", fontWeight: 600, whiteSpace: "nowrap" }}
+            >
               Abrir carteira →
             </Link>
           </div>
@@ -185,7 +293,7 @@ export function CockpitClient({
             <span className="pill mono">{activeInfraCount} ativos</span>
           </div>
           <div className="kpi-value mono">{formatBRLFromCents(infraMonthlyCents)}</div>
-          <div className="kpi-meta">Soma real de infra_costs ativos (anual ÷ 12)</div>
+          <div className="kpi-meta">Custos mensais + anuais ÷ 12</div>
         </article>
 
         <article
@@ -223,10 +331,7 @@ export function CockpitClient({
                 ? "Todos respondendo"
                 : null,
               health.uncheckedCount > 0 ? `${health.uncheckedCount} aguardando check` : null,
-              health.plannedCount > 0
-                ? `${health.plannedCount} ${health.plannedCount === 1 ? "planejado" : "planejados"}`
-                : null,
-              otherUnmonitoredCount > 0 ? `${otherUnmonitoredCount} sem URL` : null,
+              ...unmonitoredLegend,
             ]
               .filter(Boolean)
               .join(" · ") || "Nenhum produto com health_url configurada"}
@@ -254,109 +359,27 @@ export function CockpitClient({
           </button>
         </div>
 
-        <div className="products-grid">
-          {products.map((product) => {
-            const statusInfo = PRODUCT_STATUS_LABELS[product.status] || {
-              label: product.status || "Planejado",
-              className: "",
-            };
-            const healthBadge = getHealthBadge(product);
-            const isCopied = copiedId === product.id;
-
-            return (
-              <article key={product.id} className="product-card">
-                <div className="product-card-top">
-                  <div className="product-identity">
-                    <span
-                      className="product-accent-dot"
-                      style={{
-                        backgroundColor: product.accent || "#7C3AED",
-                        boxShadow: `0 0 12px ${product.accent || "#7C3AED"}80`,
-                      }}
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <h3 className="product-name">{product.name}</h3>
-                      <div className="product-type">
-                        {product.type} · <span className="mono">{product.version}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <span className={`pill ${statusInfo.className}`}>
-                    <span className="pill-dot" />
-                    {statusInfo.label}
-                  </span>
-                </div>
-
-                <div className="product-metrics-row">
-                  <div>
-                    <div className="metric-mini-label">Uptime</div>
-                    <div className="metric-mini-value">
-                      <span className={`pill ${healthBadge.className}`} style={{ padding: "2px 7px" }}>
-                        {healthBadge.label}
-                      </span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="metric-mini-label">Latência</div>
-                    <div className="metric-mini-value mono">
-                      {product.last_latency_ms != null ? `${product.last_latency_ms} ms` : "—"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="metric-mini-label">Último check</div>
-                    <div className="metric-mini-value mono" style={{ fontSize: 11 }}>
-                      {formatCheckedAt(product.last_checked_at)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="product-url-row">
-                  <span className="product-url-text mono">
-                    {product.prod_url || "URL de produção ainda não definida"}
-                  </span>
-                  {product.prod_url && (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => handleCopyUrl(product)}
-                    >
-                      {isCopied ? "Copiado ✓" : "Copiar"}
-                    </button>
-                  )}
-                </div>
-
-                <div className="product-card-actions">
-                  <span className="mono" style={{ fontSize: 11.5, color: "var(--text-tertiary)" }}>
-                    {product.repo || product.slug}
-                  </span>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {product.prod_url && (
-                      <a
-                        href={product.prod_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-sm"
-                      >
-                        Abrir ↗
-                      </a>
-                    )}
-                    {isSafeHttpsUrl(product.health_url) && dbReady && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={checkingUptime}
-                        onClick={() => handleCheckUptime(product.id)}
-                      >
-                        Ping
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+        <div className="products-group">
+          <div className="products-group-header">
+            <h3 className="products-group-title">Em produção</h3>
+            <span className="pill mono">{productionProducts.length}</span>
+          </div>
+          <div className="products-grid is-production">
+            {productionProducts.map(renderProductCard)}
+          </div>
         </div>
+
+        {roadmapProducts.length > 0 && (
+          <div className="products-group">
+            <div className="products-group-header">
+              <h3 className="products-group-title">Pilotos &amp; Roadmap</h3>
+              <span className="pill mono">{roadmapProducts.length}</span>
+            </div>
+            <div className="products-grid is-roadmap">
+              {roadmapProducts.map(renderProductCard)}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Resumo de Custos Ativos */}

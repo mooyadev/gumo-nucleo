@@ -1237,14 +1237,45 @@ textarea:focus-visible {
   margin-bottom: 28px;
 }
 
-@media (max-width: 1120px) {
-  .products-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Cockpit: Produção (2×2) + Pilotos & Roadmap (3 colunas), sem card órfão */
+.products-group + .products-group {
+  margin-top: 4px;
+}
+
+.products-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.products-group-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.products-grid.is-production {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.products-grid.is-roadmap {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .products-grid.is-roadmap {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 680px) {
-  .products-grid {
+  .products-grid,
+  .products-grid.is-production,
+  .products-grid.is-roadmap {
     grid-template-columns: 1fr;
   }
 }
@@ -1352,14 +1383,30 @@ textarea:focus-visible {
   color: var(--cyan);
 }
 
+/* Uptime | Latência | Último check: colunas com largura do conteúdo e quebra segura,
+   para o badge ("Aguardando check") nunca encostar no "—" da latência */
 .product-metrics-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 18px;
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--surface-elevated);
   border: 1px solid var(--border);
+}
+
+.product-metrics-row > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.product-metrics-row > div:first-child {
+  flex: 0 0 auto;
+}
+
+.product-metrics-row .pill {
+  white-space: nowrap;
 }
 
 .metric-mini-label {

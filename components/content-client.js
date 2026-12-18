@@ -238,8 +238,7 @@ export function ContentClient({
         <div>
           <h1 className="page-title">Estúdio de Conteúdo</h1>
           <p className="page-subtitle">
-            Pipeline editorial da Gumô Vibe Tech — ideias, roteiros, agendamento e briefs v2.7
-            prontos para o Muse.
+            Pipeline editorial da Gumô Vibe Tech — ideias, roteiros, agendamento e briefs v2.7.
           </p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>

@@ -149,7 +149,7 @@ const QUICK_CHIPS = [
   {
     label: "Priorizar ideias",
     prompt:
-      "Analise o Córtex de Ideias atual e recomende as 3 prioridades imediatas considerando Impacto × Esforço e foco em receita recorrente.",
+      "Analise o Banco de Ideias atual e recomende as 3 prioridades imediatas considerando Impacto × Esforço e foco em receita recorrente.",
   },
   {
     label: "Feedbacks críticos",

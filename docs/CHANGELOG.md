@@ -6,6 +6,16 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ## [Não lançado]
 
+### Polimento visual, cores v2.7 e limpeza de copy
+- **Cores oficiais v2.7 no catálogo (`catalog_revision = 2`):** Site `#7C3AED`, Flow `#2563EB`, Bid `#10B981`, Docs `#64748B`, IA `#06B6D4`, Radar `#D97706`, Hive `#DB2777`. Aplicadas no seed e, via `lib/catalog.js` (`OFFICIAL_PRODUCT_ACCENTS`), uma única vez nos bancos que já estão na revisão 1. A revisão 1 não é reaplicada, então edições manuais posteriores são preservadas. `SCHEMA_VERSION` segue `7`, zero `PRAGMA `.
+- **Cockpit organizado em dois grupos:** "Em produção" (Flow, Site, Bid, Docs) em grid 2×2 e "Pilotos & Roadmap" (IA, Radar, Hive) em 3 colunas; 1 coluna no mobile. Sem card órfão.
+- **Linha Uptime | Latência | Último check:** colunas com largura do conteúdo e quebra segura (`flex-wrap`, pill `nowrap`); o badge "Aguardando check" não encosta mais no "—".
+- **KPI Saúde dos Produtos:** legenda com contagem dinâmica por status dos produtos sem monitor (`buildUnmonitoredLegend` em `lib/metrics.js`), ex.: "2 planejados · 1 piloto".
+- **Excluir cobrança Pix (`/clientes` → Cobranças Pix):** `DELETE /api/invoices/[id]` (sessão obrigatória, 404 quando não existe, devolve KPIs recalculados) + `deleteInvoice` em `lib/clients-engine.js`. Botão "Excluir" com confirmação, removendo a linha e atualizando "Recebido no Mês" / "A Receber" na hora. Funciona também para cobranças órfãs de cliente removido.
+- **Copy sem jargão interno:** Cockpit ("Custos mensais + anuais ÷ 12", "Clientes ativos (mensal + anual ÷ 12)" com "Abrir carteira →" sem quebra), Clientes (sem "Onda 2" e sem `app_meta.pix_config`), Licenças ("emitidas no total", "gerado automaticamente no servidor"), Brand Kit ("Ciano Elétrico · Assistente IA"), Conteúdo (sem "prontos para o Muse") e Pilotos & Radar ("Banco de Ideias", "Total de Ideias"; rota `/cortex` mantida).
+- **Nomes legados:** o slug de licença `gumo-lances` passa a se chamar "Gumô Bid (legado)" (mantido só para verificar chaves `LANC` já emitidas) e sai do formulário de emissão (`ISSUABLE_LICENSE_PRODUCTS`); o Testador da API mostra nome + slug. `gumo-cortex` aparece como "Gumô IA". Cores de Radar/Hive alinhadas também em licenças e clientes.
+- Suíte `tests/polish-visual-pix.test.mjs` (migração de cores, legenda do KPI, DELETE de cobrança e copy).
+
 ### Corrigido (build)
 - **Build do Next.js 15 quebrado por `next/font` (`TypeError: Cannot read properties of null (reading '1')` em `JetBrains_Mono`, `vercel/next.js#99114`):** `app/layout.js` deixa de importar `next/font/google` e carrega `Plus Jakarta Sans` (300–800) e `JetBrains Mono` (400–600) por `<link rel="preconnect">` + `<link rel="stylesheet">` do Google Fonts no `<head>`. `--font-sans` e `--font-mono` agora são definidas em `:root` de `app/globals.css` (`"Plus Jakarta Sans", sans-serif` e `"JetBrains Mono", monospace`).
 
