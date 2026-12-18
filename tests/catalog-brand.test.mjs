@@ -97,7 +97,7 @@ test("1. Catálogo: corrige banco legado (Lances -> Bid, Córtex -> Gumô IA, Do
   const bid = db.sqlite.prepare("SELECT * FROM products WHERE id = 'prod-gumo-lances'").get();
   assert.equal(bid.name, "Gumô Bid");
   assert.equal(bid.slug, "gumo-bid");
-  assert.equal(bid.version, "v4.2.1");
+  assert.equal(bid.version, "v4.3.0");
   assert.equal(bid.status, "producao");
   assert.equal(bid.repo, "mooyadev/gumo-lances-web");
   assert.equal(bid.prod_url, "https://bid.gumovibetech.com.br");
@@ -219,13 +219,15 @@ test("5. Marca e navegação: wordmark oficial, sem selo HQ, Pilotos & Radar e a
   ]) {
     assert.ok(brand.includes(d), `path 04A ausente: ${d}`);
   }
+  // v1.3.0: wordmark vetorial (paths do "Gumô" como Flow/Bid) com circunflexo #7C3AED.
   assert.match(brand, /brand-wordmark-circ/);
-  assert.match(brand, /stroke="#7C3AED"/);
+  assert.match(brand, /GUMO_WORDMARK_GLYPHS/);
+  assert.match(brand, /accent = "#7C3AED"/);
   assert.equal(/brand-hq-badge|showBadge/.test(brand), false);
 
   const css = read("app/globals.css");
   assert.match(css, /\.brand-wordmark-gumo\s*\{\s*font-weight:\s*700;/);
-  assert.match(css, /\.brand-wordmark-nucleo\s*\{\s*font-weight:\s*300;/);
+  assert.match(css, /\.brand-wordmark-nucleo\s*\{\s*font-weight:\s*400;/);
   assert.match(css, /\(hover: none\), \(pointer: coarse\)/);
 
   for (const rel of ["components/app-shell.js", "app/login/page.js"]) {

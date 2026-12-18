@@ -330,7 +330,9 @@ test("4. Rota /api/clients/[id]/provision e UI /clientes integram Provisionar no
   assert.match(routeSrc, /export const dynamic = ["']force-dynamic["'];/);
   assert.match(routeSrc, /NUCLEO_SYNC_TOKEN/);
   assert.match(routeSrc, /BID_URL/);
-  assert.match(routeSrc, /bid_tenant/);
+  // v1.3.0: modo padrão resolvido no servidor (gumo-bid → bid_tenant) e override opcional de token.
+  assert.match(routeSrc, /BID_PROVISION_TOKEN/);
+  assert.match(routeSrc, /resolveProvisionToken/);
 
   const uiSrc = readFileSync(
     new URL("../components/clients-client.js", import.meta.url),

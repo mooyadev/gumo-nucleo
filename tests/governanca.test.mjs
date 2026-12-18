@@ -158,9 +158,14 @@ function createInMemoryGovernanceD1() {
       month_key TEXT NOT NULL,
       messages_used INTEGER NOT NULL DEFAULT 0,
       messages_limit INTEGER NOT NULL DEFAULT 200,
-      captured_at TEXT NOT NULL
+      captured_at TEXT NOT NULL,
+      tenant_ref TEXT,
+      limit_scope TEXT,
+      limit_source TEXT,
+      limit_locked INTEGER NOT NULL DEFAULT 0
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_telemetry_unique_tenant ON ai_telemetry_snapshots(product_id, tenant_name, month_key);
+    -- v1.3.0 (lib/integrity-migrations.js): telemetria por ID estável
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_telemetry_unique_ref ON ai_telemetry_snapshots(product_id, tenant_ref, month_key);
   `);
 
   function makeStatement(sql, params = []) {
@@ -478,10 +483,12 @@ test("4. Fluxo Comercial 1-Clique: emissão Ed25519 (Gumô Bid) e provisionament
   const keyMaterial = await getOrCreateLicenseKeyMaterial(db, "");
   const nowIso = "2026-12-17T15:00:00.000Z";
 
-  assert.equal(resolveDefaultProvisionMode("gumo-bid"), "license");
+  // v1.3.0: tela e servidor usam o mesmo padrão (Bid → tenant no Bid, Flow → tenant no Flow)
+  assert.equal(resolveDefaultProvisionMode("gumo-bid"), "bid_tenant");
   assert.equal(resolveDefaultProvisionMode("gumo-flow"), "flow_tenant");
+  assert.equal(resolveDefaultProvisionMode("gumo-hive"), "license");
 
-  // Caso A: Cliente Gumô Bid -> emite licença Ed25519 Desktop e vincula license_id ao cliente
+  // Caso A: licença Ed25519 do Gumô Bid (modo explícito) sai como Web — o Bid é 100% nuvem
   const bidClient = await createClient(
     db,
     {
@@ -495,13 +502,13 @@ test("4. Fluxo Comercial 1-Clique: emissão Ed25519 (Gumô Bid) e provisionament
     { nowIso }
   );
 
-  const bidProv = await provisionClientOneClick(db, bidClient.id, {}, keyMaterial, { nowIso });
+  const bidProv = await provisionClientOneClick(db, bidClient.id, { mode: "license" }, keyMaterial, { nowIso });
   assert.equal(bidProv.mode, "license");
   assert.ok(bidProv.license.license_key.startsWith("GUMO-BIDX-"));
-  assert.equal(bidProv.license.license_type, "desktop");
+  assert.equal(bidProv.license.license_type, "web");
   assert.equal(bidProv.client.license_id, bidProv.license.id);
 
-  // Caso B: Cliente Gumô Flow -> registra tenant + cota Gumô IA (200 msgs/mês) em ai_telemetry_snapshots
+  // Caso B: Cliente Gumô Flow -> chama o Flow de verdade (mock HTTP) e grava o companyId + cota
   const flowClient = await createClient(
     db,
     {
@@ -515,22 +522,51 @@ test("4. Fluxo Comercial 1-Clique: emissão Ed25519 (Gumô Bid) e provisionament
     { nowIso }
   );
 
+  const flowCalls = [];
+  const flowFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    flowCalls.push({ url, body, auth: init.headers.Authorization });
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        product: "gumoflow",
+        tenantId: "77",
+        companyId: 77,
+        tenantName: body.tenantName,
+        ownerEmail: body.ownerEmail,
+        alreadyExisted: flowCalls.length > 1,
+        inviteEmailSent: flowCalls.length === 1,
+        ai_monthly_limit: body.ai_monthly_limit,
+        messagesLimit: body.ai_monthly_limit,
+        loginUrl: "https://flow.gumovibetech.com.br/login",
+      }),
+      { status: flowCalls.length > 1 ? 200 : 201, headers: { "Content-Type": "application/json" } }
+    );
+  };
+
   const flowProv = await provisionClientOneClick(
     db,
     flowClient.id,
     { messages_limit: 200 },
     keyMaterial,
-    { nowIso }
+    { nowIso, flowSyncToken: "flow-tok", fetchImpl: flowFetch }
   );
   assert.equal(flowProv.mode, "flow_tenant");
+  assert.equal(flowCalls[0].url, "https://flow.gumovibetech.com.br/api/internal/provision-tenant");
+  assert.equal(flowCalls[0].auth, "Bearer flow-tok");
+  assert.equal(flowCalls[0].body.ai_monthly_limit, 200);
+  assert.equal(flowProv.flowProvision.companyId, 77);
   assert.equal(flowProv.telemetrySnapshot.tenant_name, "Comercial Aurora");
+  assert.equal(flowProv.telemetrySnapshot.tenant_ref, "77");
   assert.equal(flowProv.telemetrySnapshot.messages_limit, 200);
+  assert.ok(flowProv.client.notes.includes("[Tenant Flow provisionado: #77"));
   assert.ok(flowProv.client.notes.includes("Cota Gumô IA: 200 msgs/mês"));
 
-  // Preserva consumo existente ao re-provisionar
+  // Preserva consumo existente ao re-provisionar e atualiza a cota pelo novo provisionamento
   await upsertAiTelemetrySnapshot(db, {
     productId: "prod-gumo-flow",
     tenantName: "Comercial Aurora",
+    tenantRef: "77",
     monthKey: flowProv.telemetrySnapshot.month_key,
     messagesUsed: 120,
     messagesLimit: 200,
@@ -541,10 +577,11 @@ test("4. Fluxo Comercial 1-Clique: emissão Ed25519 (Gumô Bid) e provisionament
     flowClient.id,
     { messages_limit: 250 },
     keyMaterial,
-    { nowIso }
+    { nowIso, flowSyncToken: "flow-tok", fetchImpl: flowFetch }
   );
   assert.equal(flowReprov.telemetrySnapshot.messages_used, 120);
   assert.equal(flowReprov.telemetrySnapshot.messages_limit, 250);
+  assert.equal((flowReprov.client.notes.match(/Tenant Flow provisionado/g) || []).length, 1);
 });
 
 test("5. Migration v6+ e versão sincronizada (manifesto/package/health) sem PRAGMA", async () => {

@@ -238,10 +238,13 @@ test("4. probeProductHealth sincroniza versão via JSON e preserva versão atual
     new URL("../app/api/uptime/check/route.js", import.meta.url),
     "utf8"
   );
+  // v1.3.0: a gravação mora em lib/product-uptime.js (usada por lib/db.js e pelo cron).
   const dbSrc = readFileSync(new URL("../lib/db.js", import.meta.url), "utf8");
+  const uptimeSrc = readFileSync(new URL("../lib/product-uptime.js", import.meta.url), "utf8");
   assert.match(uptimeRouteSrc, /probeProductHealth/);
   assert.match(uptimeRouteSrc, /version:\s*result\.version/);
-  assert.match(dbSrc, /SET last_http_status = \?, last_latency_ms = \?, last_checked_at = \?, version = \?/);
+  assert.match(dbSrc, /recordProductUptimeCore/);
+  assert.match(uptimeSrc, /SET last_http_status = \?, last_latency_ms = \?, last_checked_at = \?, version = \?/);
 });
 
 test("5. Placeholders em /infra usam domínio oficial *.gumovibetech.com.br", () => {

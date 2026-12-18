@@ -4,7 +4,36 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
-## [Não lançado]
+## [1.3.0] — 2026-12-18 (Onda 3: provisionamento real Flow + Bid, telemetria unificada, propostas seguras e menu de perfil)
+
+### Provisionamento 1-clique real
+- **Gumô Flow de verdade (`mode: "flow_tenant"`):** `provisionClientOnFlow` em `lib/provisioning-engine.js` chama `POST ${FLOW_URL || "https://flow.gumovibetech.com.br"}/api/internal/provision-tenant` (Flow v1.9.0) com `Authorization: Bearer <FLOW_PROVISION_TOKEN || NUCLEO_SYNC_TOKEN>`, `AbortSignal.timeout(15000)`, `tenantName`, `ownerName`, `ownerEmail`, `cnpj`, `ai_monthly_limit` e `sendInviteEmail`. Só é sucesso quando o Flow responde `ok` com o `companyId` real: então o cliente recebe `[Tenant Flow provisionado: #<companyId> · <e-mail> · Cota Gumô IA: N msgs/mês]` (`parseFlowProvisionInfo`) e a cota entra travada na telemetria. Falha, timeout ou resposta sem `companyId` não grava nada no Núcleo.
+- **Modo padrão alinhado entre servidor e tela:** `resolveDefaultProvisionMode` — `gumo-flow` → `flow_tenant`, `gumo-bid` → `bid_tenant`, demais → `license`. A rota resolve sempre os tokens (`BID_PROVISION_TOKEN`/`FLOW_PROVISION_TOKEN` são overrides opcionais; `NUCLEO_SYNC_TOKEN` segue como fallback) via `resolveProvisionToken`.
+- **Licença do Gumô Bid sai como `web`** (`licenses-crypto.js`): o Bid é 100% nuvem desde a v4.0.0. O slug legado `gumo-lances` continua `desktop` só para verificar chaves `LANC`.
+- **Modal 1-clique do Flow:** empresa, CNPJ, responsável, e-mail, cota mensal da Gumô IA e convite; a mensagem de sucesso só aparece com a confirmação do Flow (`#companyId`, convite enviado ou não).
+
+### Telemetria Gumô IA unificada (Flow + Bid) e cron
+- **ID estável:** `ai_telemetry_snapshots` ganha `tenant_ref` (company_id do Flow / tenant_id do Bid), `limit_scope`, `limit_source` e `limit_locked`. A linha é encontrada por (produto, ID, mês) — renomear a empresa não duplica, e linhas antigas gravadas por nome são adotadas. O índice único por nome vira único por ID.
+- **Cota do provisionamento preservada:** a sincronização atualiza o consumo, mas não sobrescreve `messages_limit` travado no provisionamento (nem nos meses seguintes). Lê `limit_scope`/`limit_source` do Flow v1.9.0.
+- **Gumô Bid incluído:** `syncAllAiUsage` lê `GET /api/internal/ai-usage` do Flow e do Bid (`FLOW_AI_USAGE_URL` / `BID_AI_USAGE_URL` opcionais); falha num produto não impede o outro. Painel `/infra`: "Sincronizar agora (Flow + Bid)", ID por empresa e marca "provisionada".
+- **Cron de 15 min:** `runMonitorCycle` grava a versão de cada serviço com `recordProductUptime` (agora em `lib/product-uptime.js`, compartilhado com `/api/uptime/check`), mantendo `products.version` e a `live_version` da governança sempre atuais, e sincroniza o uso de IA do Flow e do Bid.
+- **Catálogo (`catalog_revision = 3`):** Gumô Flow `v1.9.0` e Gumô Bid `v4.3.0`, sem rebaixar versão maior já detectada. `SCHEMA_VERSION` segue `7`.
+
+### Segurança & confiabilidade
+- **Proposta pública `/proposta/[slug]`:** slug sempre com sufixo aleatório criptográfico (`crypto.getRandomValues`, 10 caracteres, sem viés), proposta vencida (`valid_until` anterior a hoje em Brasília) não aceita resposta (HTTP 410 `PROPOSAL_EXPIRED`, página mostra "Proposta vencida") e a resposta usa guarda atômica `WHERE id = ? AND status = ?` + validade, conferindo `meta.changes` (respostas simultâneas → só uma grava; a outra recebe 409).
+- **UNIQUE em `proposals.slug` e `licenses.license_key`** por migração aditiva idempotente (`app_meta.integrity_revision`, `lib/integrity-migrations.js`), sem `PRAGMA ` e sem mudar `SCHEMA_VERSION = 7`.
+- **Excluir cliente sem cobranças órfãs:** cobranças em aberto são excluídas junto; cliente com cobrança **paga** não é excluído (HTTP 409 — marque como "Cancelado (churn)" para preservar a receita); propostas ficam, desvinculadas. O modal mostra o impacto (`GET /api/clients/[id]`) e avisa que licença e tenants no Flow/Bid continuam ativos.
+
+### Paridade visual v2.7 & UX
+- **Wordmark vetorial:** `BrandWordmarkNucleo` em SVG com os mesmos paths do "Gumô" de Flow e Bid e o circunflexo geométrico `#7C3AED` — não desalinha enquanto a fonte carrega; "Núcleo" em 400.
+- **Modal de confirmação v2.7 (`components/confirm-dialog.js`)** no lugar de todos os `window.confirm` (clientes, cobranças, propostas, produtos, custos, ideias, feedbacks, concorrentes, cenários, brand kit e pautas): `role="alertdialog"`, foco preso, Esc e clique fora cancelam.
+- **Menu de perfil na sidebar:** o rodapé vira um botão de perfil com menu (Tema **Claro / Escuro / Automático** e **Sair**). O Automático acompanha o aparelho em tempo real e renderiza sem flash pelo cookie `gumo_scheme` (`lib/theme.js`).
+- Removida a definição duplicada de `.table-wrap` em `app/globals.css`.
+
+### Mantido (travas)
+- `app/layout.js` segue com `<link>` do Google Fonts (sem `next/font/google`); `/widget` segue aceitando `?token=` (e Bearer na API); `NUCLEO_SYNC_TOKEN` é o fallback de todas as integrações internas; `wrangler.jsonc` intocado.
+- Versão sincronizada para `1.3.0` em `package.json`, `gumo.manifest.json` e `lib/health.js`.
+- Testes: `tests/onda3-integracoes.test.mjs`.
 
 ### Polimento visual, cores v2.7 e limpeza de copy
 - **Cores oficiais v2.7 no catálogo (`catalog_revision = 2`):** Site `#7C3AED`, Flow `#2563EB`, Bid `#10B981`, Docs `#64748B`, IA `#06B6D4`, Radar `#D97706`, Hive `#DB2777`. Aplicadas no seed e, via `lib/catalog.js` (`OFFICIAL_PRODUCT_ACCENTS`), uma única vez nos bancos que já estão na revisão 1. A revisão 1 não é reaplicada, então edições manuais posteriores são preservadas. `SCHEMA_VERSION` segue `7`, zero `PRAGMA `.
