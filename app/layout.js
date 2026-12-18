@@ -1,22 +1,13 @@
 import { cookies } from "next/headers";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { PwaRegister } from "@/components/pwa-register";
 import { THEME_COOKIE_NAME, normalizeTheme } from "@/lib/theme";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-  display: "swap",
-});
+// Fontes oficiais via Google Fonts (<link>) em vez de next/font/google:
+// contorna o erro de build do next/font com JetBrains_Mono (vercel/next.js#99114).
+// Jakarta inclui 800 porque títulos e KPIs em app/globals.css usam font-weight: 800.
+const GOOGLE_FONTS_HREF =
+  "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap";
 
 export const viewport = {
   width: "device-width",
@@ -68,9 +59,13 @@ export default async function RootLayout({ children }) {
     <html
       lang="pt-BR"
       data-theme={theme}
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
+      </head>
       <body>
         {children}
         <PwaRegister />
