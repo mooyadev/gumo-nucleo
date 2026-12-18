@@ -631,7 +631,7 @@ export function CortexClient({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Córtex &amp; Pilotos</h1>
+          <h1 className="page-title">Pilotos &amp; Radar</h1>
           <p className="page-subtitle">
             Inteligência estratégica da Gumô Vibe Tech — ideias priorizadas, feedbacks de clientes
             piloto, radar competitivo e simulador financeiro SaaS.

@@ -155,7 +155,7 @@ test("5. Otimização Mobile-First: bottom nav, Instalar App, Gumô IA 100dvh e 
   assert.match(appShellSrc, /Cockpit/);
   assert.match(appShellSrc, /Clientes/);
   assert.match(appShellSrc, /Conteúdo/);
-  assert.match(appShellSrc, /Córtex/);
+  assert.match(appShellSrc, /Pilotos/);
   assert.equal(appShellSrc.includes("dangerouslySetInnerHTML"), false);
 
   const drawerSrc = readFileSync(join(REPO_ROOT, "components/gumo-ia-drawer.js"), "utf8");

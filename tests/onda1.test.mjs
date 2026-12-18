@@ -155,12 +155,16 @@ test("cálculo de lucro líquido real (MRR - Infra), resumo de saúde e validaç
       health_url: "https://gumo-vibe-tech.site-gumo-vibe-tech.workers.dev",
       last_http_status: 503,
     },
-    { health_url: "", last_http_status: null },
+    { health_url: "", last_http_status: null, status: "planejado" },
+    { health_url: "https://docs.gumovibetech.com.br", last_http_status: null },
   ]);
-  assert.equal(health.totalCount, 3);
-  assert.equal(health.monitoredCount, 2);
+  assert.equal(health.totalCount, 4);
+  assert.equal(health.monitoredCount, 3);
+  assert.equal(health.unmonitoredCount, 1);
+  assert.equal(health.plannedCount, 1);
   assert.equal(health.onlineCount, 1);
   assert.equal(health.degradedCount, 1);
+  // Produto planejado sem URL não conta como "sem check" (não penaliza o KPI)
   assert.equal(health.uncheckedCount, 1);
 
   assert.equal(isSafeHttpsUrl("https://gumoflow.site-gumo-vibe-tech.workers.dev"), true);
