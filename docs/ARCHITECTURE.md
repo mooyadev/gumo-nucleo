@@ -59,7 +59,7 @@ Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero
 - **v6:** `repo_registry_sync`, `ai_telemetry_snapshots`
 - **v7:** `monitor_checks` (índice `(service_id, checked_at DESC)`, retenção 7 dias), `monitor_alerts` (estado anti-spam + data do último resumo diário)
 
-**Revisão de catálogo (dados, não schema):** depois das migrations, `syncProductCatalog` (`lib/catalog.js`) aplica uma vez por banco as correções do catálogo oficial, controladas por `app_meta.catalog_revision` (`CATALOG_REVISION = 1`): Gumô Bid (`bid.gumovibetech.com.br`, `mooyadev/gumo-lances-web`), Gumô Docs (`docs.gumovibetech.com.br`, `mooyadev/gumo-docs`) e Gumô IA (sem o repo arquivado `mooyadev/gumo-cortex`). Para uma nova correção de catálogo, incremente `CATALOG_REVISION` em vez de `SCHEMA_VERSION`.
+**Revisão de catálogo (dados, não schema):** depois das migrations, `syncProductCatalog` (`lib/catalog.js`) aplica uma vez por banco as correções do catálogo oficial, controladas por `app_meta.catalog_revision` (`CATALOG_REVISION = 2`; revisão 2 = cores oficiais v2.7 por produto): Gumô Bid (`bid.gumovibetech.com.br`, `mooyadev/gumo-lances-web`), Gumô Docs (`docs.gumovibetech.com.br`, `mooyadev/gumo-docs`) e Gumô IA (sem o repo arquivado `mooyadev/gumo-cortex`). Para uma nova correção de catálogo, incremente `CATALOG_REVISION` em vez de `SCHEMA_VERSION`.
 
 ---
 

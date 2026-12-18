@@ -704,7 +704,7 @@ export function CortexClient({
           className={`infra-tab ${activeTab === "ideas" ? "is-active" : ""}`}
           onClick={() => setActiveTab("ideas")}
         >
-          Córtex de Ideias ({ideas.length})
+          Banco de Ideias ({ideas.length})
         </button>
         <button
           type="button"
@@ -740,10 +740,10 @@ export function CortexClient({
          ==================================================================== */}
       {activeTab === "ideas" && (
         <div>
-          <section className="kpi-grid" aria-label="KPIs do Córtex de Ideias">
+          <section className="kpi-grid" aria-label="KPIs do Banco de Ideias">
             <article className="kpi-card" style={{ "--kpi-accent": "#7C3AED" }}>
               <div className="kpi-label">
-                <span>Ideias no Córtex</span>
+                <span>Total de Ideias</span>
                 <span className="pill mono">{ideasStats.inbox} inbox</span>
               </div>
               <div className="kpi-value mono">{ideasStats.total}</div>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   LICENSE_PLANS,
+  ISSUABLE_LICENSE_PRODUCTS,
   LICENSE_PRODUCTS,
   LICENSE_PRODUCT_MAP,
   computeLicenseKpis,
@@ -448,7 +449,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
             <span className="pill pill-success mono">Online</span>
           </div>
           <div className="kpi-value mono">{kpis.activeCount}</div>
-          <div className="kpi-meta">{kpis.totalCount} emitidas no total no D1</div>
+          <div className="kpi-meta">{kpis.totalCount} emitidas no total</div>
         </article>
 
         <article className="kpi-card" style={{ "--kpi-accent": "#F59E0B" }}>
@@ -769,7 +770,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
           <p style={{ margin: "0 0 12px 0", fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.55 }}>
             {keyMeta?.source === "env"
               ? "Assinando licenças com a variável segura LICENSE_PRIVATE_KEY_JWK configurada no Worker."
-              : "Usando par Ed25519 gerado automaticamente na tabela app_meta (fallback funcional). Opcionalmente, defina LICENSE_PRIVATE_KEY_JWK no painel da Cloudflare para fixar uma chave externa."}
+              : "Usando par Ed25519 gerado automaticamente no servidor (fallback funcional). Opcionalmente, defina LICENSE_PRIVATE_KEY_JWK no painel da Cloudflare para fixar uma chave externa."}
           </p>
 
           <pre className="license-code-box mono">
@@ -853,7 +854,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
                 >
                   {LICENSE_PRODUCTS.map((p) => (
                     <option key={p.slug} value={p.slug}>
-                      {p.slug}
+                      {p.name} ({p.slug})
                     </option>
                   ))}
                 </select>
@@ -960,7 +961,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
                       }));
                     }}
                   >
-                    {LICENSE_PRODUCTS.map((p) => (
+                    {ISSUABLE_LICENSE_PRODUCTS.map((p) => (
                       <option key={p.slug} value={p.slug}>
                         {p.name} ({p.slug})
                       </option>

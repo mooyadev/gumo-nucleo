@@ -706,6 +706,38 @@ export function ClientsClient({
     }
   };
 
+  const handleDeleteInvoice = async (inv) => {
+    if (busyId) return;
+    const label = `${inv.client_name || "cliente sem cadastro"} · ${formatBRLFromCents(
+      inv.amount_cents
+    )}${inv.reference_month ? ` · ${inv.reference_month}` : ""}`;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Excluir a cobrança Pix (${label})? Esta ação não pode ser desfeita.`)
+    ) {
+      return;
+    }
+    setBusyId(inv.id);
+    setFeedback({ type: "", text: "" });
+    try {
+      const res = await fetch(`/api/invoices/${inv.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ type: "danger", text: data?.error || "Erro ao excluir cobrança." });
+      } else {
+        // Atualização imediata da tabela e dos KPIs (Recebido no Mês / A Receber)
+        setInvoices((prev) => prev.filter((item) => item.id !== inv.id));
+        if (data?.kpis) setKpis(data.kpis);
+        setFeedback({ type: "info", text: `Cobrança Pix (${label}) excluída.` });
+        await refreshAll();
+      }
+    } catch {
+      setFeedback({ type: "danger", text: "Falha de rede ao excluir cobrança." });
+    } finally {
+      setBusyId("");
+    }
+  };
+
   const handleSavePixConfig = async (event) => {
     event.preventDefault();
     if (savingPix) return;
@@ -1087,8 +1119,7 @@ export function ClientsClient({
             <div>
               <h2 className="section-title">Carteira de Clientes &amp; Contratos</h2>
               <p className="section-desc">
-                Cadastre clientes reais, vincule licenças Ed25519 da Onda 2 e gere cobranças Pix em
-                1 clique.
+                Cadastre clientes reais, vincule licenças e gere cobranças Pix em 1 clique.
               </p>
             </div>
             <button
@@ -1542,6 +1573,15 @@ export function ClientsClient({
                                 ↻ Pix
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              disabled={!dbReady || busyId === inv.id}
+                              onClick={() => handleDeleteInvoice(inv)}
+                              title="Excluir esta cobrança Pix"
+                            >
+                              Excluir
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -2056,8 +2096,7 @@ export function ClientsClient({
               <div>
                 <h2 className="section-title">Configuração Pix (BR Code EMV)</h2>
                 <p className="section-desc">
-                  Salva em <code className="mono">app_meta.pix_config</code> e usada em todas as
-                  cobranças Pix geradas.
+                  Usada automaticamente em todas as cobranças Pix geradas.
                 </p>
               </div>
               <button
@@ -2652,9 +2691,8 @@ export function ClientsClient({
                         }}
                       >
                         <option value="gumo-bid">Gumô Bid (Desktop Ed25519)</option>
-                        <option value="gumo-lances">Gumô Lances (Desktop Ed25519)</option>
                         <option value="gumo-flow">Gumô Flow (Web)</option>
-                        <option value="gumo-cortex">Gumô Córtex (Web)</option>
+                        <option value="gumo-cortex">Gumô IA (Web)</option>
                         <option value="gumo-radar">Gumô Radar (Web)</option>
                         <option value="gumo-hive">Gumô Hive (Web)</option>
                       </select>
