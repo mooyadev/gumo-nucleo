@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import {
   computeClientsFinanceKpis,
+  getClientDeletionImpact,
   deleteClient,
   listClients,
   listInvoices,
@@ -11,6 +12,27 @@ import {
 import { getClientsDbContext } from "@/lib/clients-server";
 
 export const dynamic = "force-dynamic";
+
+/** GET /api/clients/:id — impacto da exclusão (cobranças, propostas, licença e tenants). */
+export async function GET(_request, { params }) {
+  const user = await getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+  const { db, dbError } = await getClientsDbContext();
+  if (!db) {
+    return NextResponse.json(
+      { error: dbError || "Binding D1 (DB) não configurado." },
+      { status: 503 }
+    );
+  }
+  const { id } = await params;
+  const impact = await getClientDeletionImpact(db, id);
+  if (!impact) {
+    return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 });
+  }
+  return NextResponse.json({ impact }, { headers: { "Cache-Control": "no-store" } });
+}
 
 export async function PATCH(request, { params }) {
   const user = await getUser();
@@ -74,8 +96,8 @@ export async function DELETE(_request, { params }) {
 
   const { id } = await params;
   const deleted = await deleteClient(db, id);
-  if (!deleted) {
-    return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 });
+  if (!deleted.ok) {
+    return NextResponse.json(deleted.body, { status: deleted.statusCode });
   }
 
   const [clientsRes, invoicesRes, proposalsRes] = await Promise.all([
@@ -89,5 +111,12 @@ export async function DELETE(_request, { params }) {
     proposalsRes.allProposals
   );
 
-  return NextResponse.json({ ok: true, id, kpis });
+  return NextResponse.json({
+    ok: true,
+    id,
+    kpis,
+    removedInvoices: deleted.body.removedInvoices,
+    unlinkedProposals: deleted.body.unlinkedProposals,
+    warnings: deleted.body.warnings,
+  });
 }
