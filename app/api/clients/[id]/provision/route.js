@@ -11,7 +11,9 @@ import {
 import { getLicensesContext } from "@/lib/licenses-server";
 import {
   DEFAULT_BID_URL,
+  DEFAULT_FLOW_URL,
   provisionClientOneClick,
+  resolveProvisionToken,
 } from "@/lib/provisioning-engine";
 
 export const dynamic = "force-dynamic";
@@ -40,17 +42,27 @@ export async function POST(request, { params }) {
   }
 
   try {
-    const [syncToken, bidUrl] =
-      body?.mode === "bid_tenant"
-        ? await Promise.all([
-            getEnvVar("NUCLEO_SYNC_TOKEN", ""),
-            getEnvVar("BID_URL", DEFAULT_BID_URL),
-          ])
-        : ["", DEFAULT_BID_URL];
+    // Tokens dedicados (BID_PROVISION_TOKEN / FLOW_PROVISION_TOKEN) são só overrides
+    // opcionais: sem eles, vale sempre NUCLEO_SYNC_TOKEN.
+    const [nucleoSyncToken, bidProvisionToken, flowProvisionToken, bidUrl, flowUrl] =
+      await Promise.all([
+        getEnvVar("NUCLEO_SYNC_TOKEN", ""),
+        getEnvVar("BID_PROVISION_TOKEN", ""),
+        getEnvVar("FLOW_PROVISION_TOKEN", ""),
+        getEnvVar("BID_URL", DEFAULT_BID_URL),
+        getEnvVar("FLOW_URL", DEFAULT_FLOW_URL),
+      ]);
+    const tokenEnv = {
+      NUCLEO_SYNC_TOKEN: nucleoSyncToken,
+      BID_PROVISION_TOKEN: bidProvisionToken,
+      FLOW_PROVISION_TOKEN: flowProvisionToken,
+    };
 
     const result = await provisionClientOneClick(db, id, body, keyMaterial, {
-      syncToken,
+      syncToken: resolveProvisionToken(tokenEnv, "bid"),
+      flowSyncToken: resolveProvisionToken(tokenEnv, "flow"),
       bidUrl,
+      flowUrl,
     });
     if (!result) {
       return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 });
@@ -58,7 +70,7 @@ export async function POST(request, { params }) {
 
     if (result.ok === false) {
       return NextResponse.json(
-        { error: result.error || "Erro ao provisionar cliente no Gumô Bid." },
+        { error: result.error || "Erro ao provisionar o cliente." },
         { status: result.statusCode || 400 }
       );
     }
@@ -84,6 +96,7 @@ export async function POST(request, { params }) {
         license: result.license,
         telemetrySnapshot: result.telemetrySnapshot,
         bidProvision: result.bidProvision || null,
+        flowProvision: result.flowProvision || null,
         licenses,
         kpis,
       },
