@@ -51,14 +51,14 @@ export default async function LoginPage({ searchParams }) {
     <main className="login-shell">
       <section className="login-left" aria-label="Autenticação da Central Interna">
         <div className="login-header-bar">
-          <BrandLogoNucleo size={32} showBadge />
+          <BrandLogoNucleo size={32} />
           <span className="login-env-tag">USO INTERNO · v2.7</span>
         </div>
 
         <div className="login-card-core">
           <div className="login-eyebrow">
             <span className="login-eyebrow-dot" aria-hidden="true" />
-            <span>Gumô Vibe Tech · HQ</span>
+            <span>Gumô Vibe Tech · Central Interna</span>
           </div>
 
           <h1 className="login-title">Central Interna</h1>

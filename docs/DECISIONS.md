@@ -78,3 +78,13 @@ Registro das principais decisões técnicas adotadas no **Gumô Núcleo** (`mooy
   - Expor `GET /api/widget/status` com token dedicado (`WIDGET_TOKEN`, Bearer ou `?token=` porque KWGT não envia headers com facilidade), comparação SHA-256 em tempo constante e leitura apenas do D1.
 - **Consequências:** Alertas confiáveis com no máximo ~15 min de atraso, sem spam, e widget sem sessão OAuth. O token na query string pode aparecer em logs de acesso; por isso ele é exclusivo do widget, revogável com `wrangler secret put WIDGET_TOKEN` e só libera dados agregados (status, MRR, % IA).
 
+---
+
+## ADR-009 — Revisão de catálogo via `app_meta.catalog_revision` e KPI de saúde só com monitoráveis
+
+- **Contexto:** O catálogo em produção ainda mostrava "Gumô Lances" sem URL (o Gumô Bid real roda em `bid.gumovibetech.com.br`), não tinha o Gumô Docs e apontava o Gumô IA para o repo arquivado `mooyadev/gumo-cortex`. O seed só roda na criação do banco, então corrigir `INITIAL_PRODUCTS_SEED` não alcança bancos existentes. Além disso, o KPI "Saúde dos Produtos" dividia os produtos online pelo total do catálogo, penalizando produtos planejados sem URL.
+- **Decisão:**
+  - Criar uma revisão de dados separada do schema: `syncProductCatalog` em `lib/catalog.js`, controlada por `app_meta.catalog_revision`, roda após as migrations e mantém `SCHEMA_VERSION = 7` (zero `PRAGMA `). Cada correção localiza a linha por id, slug, repo ou host da URL (evita duplicar produtos criados à mão em `/infra`), atualiza os campos oficiais ou insere a linha, e só troca o slug se não houver colisão com a restrição `UNIQUE`.
+  - Manter os ids legados (`prod-gumo-lances`, `prod-gumo-cortex`) nas linhas existentes, para não quebrar referências de monitoramento e governança.
+  - Calcular a fração de saúde como `online / monitoráveis` (produtos com `health_url` HTTPS) e mostrar planejados e produtos sem URL como detalhe.
+- **Consequências:** Bancos novos e existentes convergem para o mesmo catálogo sem intervenção manual. Uma edição manual feita antes da revisão nos campos de Bid/Docs/IA é sobrescrita uma única vez; edições posteriores são preservadas. Novas correções de catálogo incrementam `CATALOG_REVISION`.

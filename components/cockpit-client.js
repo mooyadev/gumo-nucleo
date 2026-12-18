@@ -75,6 +75,8 @@ export function CockpitClient({
   const infraMonthlyCents = calculateMonthlyInfraCents(initialInfraCosts);
   const netProfitCents = calculateNetProfitCents(mrrCents, infraMonthlyCents);
   const health = calculateProductHealthSummary(products);
+  const healthAlertCount = health.offlineCount + health.degradedCount;
+  const otherUnmonitoredCount = Math.max(0, health.unmonitoredCount - health.plannedCount);
 
   const activeInfraCount = initialInfraCosts.filter(
     (c) => String(c.status || "").toLowerCase() === "ativo"
@@ -144,14 +146,6 @@ export function CockpitClient({
           <Link href="/infra" className="btn">
             Gerenciar Produtos &amp; Infra
           </Link>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => handleCheckUptime()}
-            disabled={checkingUptime || !dbReady}
-          >
-            {checkingUptime ? "Testando Uptime..." : "Testar Uptime Agora"}
-          </button>
         </div>
       </div>
 
@@ -213,14 +207,29 @@ export function CockpitClient({
         <article className="kpi-card" style={{ "--kpi-accent": "#10B981" }}>
           <div className="kpi-label">
             <span>Saúde dos Produtos</span>
-            <span className="pill mono">{health.monitoredCount} com URL</span>
+            <span className="pill mono">
+              {health.monitoredCount} {health.monitoredCount === 1 ? "monitorado" : "monitorados"}
+            </span>
           </div>
           <div className="kpi-value mono">
-            {health.onlineCount}/{health.totalCount}
+            {health.onlineCount}/{health.monitoredCount}{" "}
+            <span className="kpi-value-suffix">online</span>
           </div>
           <div className="kpi-meta">
-            {health.onlineCount} online · {health.offlineCount + health.degradedCount} em alerta ·{" "}
-            {health.uncheckedCount} sem check
+            {[
+              healthAlertCount > 0
+                ? `${healthAlertCount} em alerta`
+                : health.monitoredCount > 0 && health.uncheckedCount === 0
+                ? "Todos respondendo"
+                : null,
+              health.uncheckedCount > 0 ? `${health.uncheckedCount} aguardando check` : null,
+              health.plannedCount > 0
+                ? `${health.plannedCount} ${health.plannedCount === 1 ? "planejado" : "planejados"}`
+                : null,
+              otherUnmonitoredCount > 0 ? `${otherUnmonitoredCount} sem URL` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Nenhum produto com health_url configurada"}
           </div>
         </article>
       </section>
@@ -237,11 +246,11 @@ export function CockpitClient({
           </div>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-primary btn-sm"
             onClick={() => handleCheckUptime()}
             disabled={checkingUptime || !dbReady}
           >
-            {checkingUptime ? "Verificando..." : "↻ Atualizar checks"}
+            {checkingUptime ? "Testando uptime..." : "↻ Testar uptime agora"}
           </button>
         </div>
 

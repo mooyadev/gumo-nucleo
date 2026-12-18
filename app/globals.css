@@ -139,62 +139,70 @@ textarea:focus-visible {
 /* ============================================================================
    Brand Marks
    ============================================================================ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .brand-logo-nucleo {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  color: var(--text);
 }
 
-.brand-logo-tile {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+/* Símbolo 04A sem moldura: arcos em currentColor (#FFFFFF escuro / #09090F claro) + L #7C3AED */
+.brand-logo-symbol {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border);
   color: var(--text);
   flex-shrink: 0;
+  line-height: 0;
 }
 
-.brand-wordmark-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
+/* Wordmark oficial: "Gumô" 700 (circunflexo #7C3AED) + "Núcleo" 300 neutro */
 .brand-wordmark {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-.brand-wordmark-accent {
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.brand-hq-badge {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-family: var(--font-mono), monospace;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  background: var(--accent-soft);
-  color: #A78BFA;
-  border: 1px solid var(--accent-border);
+  align-items: baseline;
+  gap: 0.28em;
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  color: var(--text);
 }
 
-[data-theme="light"] .brand-hq-badge {
-  color: #6D28D9;
+.brand-wordmark-gumo {
+  font-weight: 700;
+}
+
+.brand-wordmark-o {
+  position: relative;
+  display: inline-block;
+}
+
+.brand-wordmark-circ {
+  position: absolute;
+  left: 50%;
+  top: -0.04em;
+  width: 0.44em;
+  height: 0.26em;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+
+.brand-wordmark-nucleo {
+  font-weight: 300;
+  color: var(--text-secondary);
 }
 
 .brand-gumo-ia {
@@ -238,17 +246,13 @@ textarea:focus-visible {
   min-height: 100vh;
 }
 
-.login-left .brand-logo-tile {
-  background: #191B2C;
-  border-color: #232436;
-  color: #FFFFFF;
-}
-
+.login-left .brand-logo-nucleo,
+.login-left .brand-logo-symbol,
 .login-left .brand-wordmark {
   color: #FFFFFF;
 }
 
-.login-left .brand-wordmark-accent {
+.login-left .brand-wordmark-nucleo {
   color: #9CA3AF;
 }
 
@@ -682,6 +686,13 @@ textarea:focus-visible {
   overflow: hidden;
 }
 
+/* Avatar padrão com o símbolo 04A oficial (fallback quando não há foto do Google) */
+.sidebar-avatar:not(.has-picture) {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
 .sidebar-avatar img {
   width: 100%;
   height: 100%;
@@ -992,6 +1003,13 @@ textarea:focus-visible {
   }
 }
 
+/* Atalho ⌘K só faz sentido com teclado físico: oculto em toque/telas estreitas */
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  .search-trigger .kbd-badge {
+    display: none;
+  }
+}
+
 /* ============================================================================
    Buttons, Badges, Cards, Forms, Tables
    ============================================================================ */
@@ -1160,6 +1178,13 @@ textarea:focus-visible {
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
+}
+
+.kpi-value-suffix {
+  font-size: 0.5em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-secondary);
 }
 
 .kpi-value.is-positive {

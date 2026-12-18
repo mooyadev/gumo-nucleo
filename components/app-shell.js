@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BrandIconGumoIA, BrandLogoNucleo } from "@/components/brand-marks";
+import { BrandIconGumoIA, BrandLogoNucleo, Symbol04A } from "@/components/brand-marks";
 import { GlobalSearchModal } from "@/components/global-search-modal";
 import { GumoIADrawer } from "@/components/gumo-ia-drawer";
 import { usePwaInstall } from "@/components/pwa-register";
@@ -14,7 +14,7 @@ const MOBILE_BOTTOM_SHORTCUTS = [
   { href: "/", label: "Cockpit", icon: "cockpit" },
   { href: "/clientes", label: "Clientes", icon: "users" },
   { href: "/conteudo", label: "Conteúdo", icon: "file" },
-  { href: "/cortex", label: "Córtex", icon: "cpu" },
+  { href: "/cortex", label: "Pilotos", icon: "cpu" },
 ];
 
 function NavIcon({ name }) {
@@ -126,7 +126,17 @@ export function AppShell({
   const [aiOpen, setAiOpen] = useState(false);
   const [pendingPath, setPendingPath] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [shortcutLabel, setShortcutLabel] = useState("⌘K");
   const { canInstall, installing, promptInstall } = usePwaInstall();
+
+  // ⌘K no macOS/iPadOS, Ctrl K nos demais sistemas (o badge fica oculto em toque via CSS)
+  useEffect(() => {
+    const platform =
+      navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || "";
+    if (!/mac|iphone|ipad|ipod/i.test(platform)) {
+      setShortcutLabel("Ctrl K");
+    }
+  }, []);
 
   const routeMeta = getRouteMeta(pathname);
   const activePath = pendingPath || pathname;
@@ -220,7 +230,7 @@ export function AppShell({
               if (pathname !== "/") setPendingPath("/");
             }}
           >
-            <BrandLogoNucleo size={30} showBadge />
+            <BrandLogoNucleo size={30} />
           </Link>
           <button
             type="button"
@@ -291,11 +301,15 @@ export function AppShell({
           )}
 
           <div className="sidebar-user-card">
-            <div className="sidebar-avatar" aria-hidden="true">
+            <div
+              className={`sidebar-avatar ${user?.picture ? "has-picture" : ""}`.trim()}
+              aria-hidden="true"
+              title={userInitials}
+            >
               {user?.picture ? (
                 <img src={user.picture} alt="" referrerPolicy="no-referrer" />
               ) : (
-                userInitials
+                <Symbol04A size={20} />
               )}
             </div>
             <div className="sidebar-user-meta">
@@ -378,7 +392,7 @@ export function AppShell({
                 <path d="m21 21-4.3-4.3" />
               </svg>
               <span className="search-trigger-label">Buscar...</span>
-              <span className="kbd-badge">⌘K</span>
+              <span className="kbd-badge">{shortcutLabel}</span>
             </button>
 
             <button

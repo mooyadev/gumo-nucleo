@@ -38,25 +38,50 @@ export function Symbol04A({
   );
 }
 
-export function BrandLogoNucleo({
-  size = 30,
-  showBadge = false,
-  compact = false,
-  className = "",
-}) {
+/**
+ * Wordmark oficial "Gumô Núcleo" (paridade com Gumô Flow / Gumô Bid):
+ * "Gumô" em 700 com o acento circunflexo do "ô" em Violeta Royal #7C3AED
+ * + "Núcleo" em peso leve na cor neutra. Sem selo "HQ".
+ */
+export function BrandWordmarkNucleo({ className = "" }) {
+  return (
+    <span className={`brand-wordmark ${className}`.trim()}>
+      <span className="sr-only">Gumô Núcleo</span>
+      <span className="brand-wordmark-gumo" aria-hidden="true">
+        Gum
+        <span className="brand-wordmark-o">
+          o
+          <svg
+            className="brand-wordmark-circ"
+            viewBox="0 0 12 7"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <path
+              d="M1.6 5.9 6 1.6l4.4 4.3"
+              stroke="#7C3AED"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      </span>
+      <span className="brand-wordmark-nucleo" aria-hidden="true">
+        Núcleo
+      </span>
+    </span>
+  );
+}
+
+export function BrandLogoNucleo({ size = 30, compact = false, className = "" }) {
   return (
     <span className={`brand-logo-nucleo ${className}`.trim()}>
-      <span className="brand-logo-tile" aria-hidden="true">
-        <Symbol04A size={Math.round(size * 0.64)} />
+      <span className="brand-logo-symbol" aria-hidden="true">
+        <Symbol04A size={Math.round(size * 0.84)} />
       </span>
-      {!compact && (
-        <span className="brand-wordmark-wrap">
-          <span className="brand-wordmark">
-            Gumô <span className="brand-wordmark-accent">Núcleo</span>
-          </span>
-          {showBadge && <span className="brand-hq-badge">HQ</span>}
-        </span>
-      )}
+      {!compact && <BrandWordmarkNucleo />}
     </span>
   );
 }

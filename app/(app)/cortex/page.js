@@ -4,7 +4,7 @@ import { CortexClient } from "@/components/cortex-client";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Córtex & Pilotos",
+  title: "Pilotos & Radar",
 };
 
 export default async function CortexPage() {
