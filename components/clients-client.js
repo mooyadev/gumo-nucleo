@@ -7,6 +7,7 @@ import {
   buildWhatsAppLink,
   computeClientsFinanceKpis,
   getCurrentReferenceMonth,
+  parseBidProvisionInfo,
 } from "@/lib/clients-engine";
 import {
   formatBRLFromCents,
@@ -170,7 +171,7 @@ export function ClientsClient({
   const [proposalForm, setProposalForm] = useState(EMPTY_PROPOSAL_FORM);
   const [savingProposal, setSavingProposal] = useState(false);
 
-  // Fluxo Comercial 1-Clique: Emitir Licença Ed25519 / Provisionar Tenant Gumô Flow
+  // Fluxo Comercial 1-Clique: Gumô Bid / Gumô Flow / Licença Ed25519
   const [readyToProvisionClient, setReadyToProvisionClient] = useState(null);
   const [provisionModalClient, setProvisionModalClient] = useState(null);
   const [provisionForm, setProvisionForm] = useState({
@@ -183,9 +184,14 @@ export function ClientsClient({
     tenant_name: "",
     messages_limit: 200,
     issue_web_license: false,
+    cnpj: "",
+    owner_name: "",
+    owner_email: "",
+    send_invite_email: true,
   });
   const [provisioning, setProvisioning] = useState(false);
   const [provisionResult, setProvisionResult] = useState(null);
+  const [provisionError, setProvisionError] = useState("");
 
   // Estados gerais
   const [busyId, setBusyId] = useState("");
@@ -378,9 +384,10 @@ export function ClientsClient({
     }
   };
 
-  const openProvisionModal = (client) => {
+  const openProvisionModal = (client, forcedMode = null) => {
     if (!client) return;
     const isFlow = client.product_slug === "gumo-flow";
+    const isBid = client.product_slug === "gumo-bid";
     const isDesktopProd =
       client.product_slug === "gumo-bid" || client.product_slug === "gumo-lances";
     const rawPlan = String(client.plan_name || "pro").toLowerCase();
@@ -388,10 +395,22 @@ export function ClientsClient({
       ? rawPlan
       : "pro";
 
+    const defaultMode =
+      forcedMode === "bid_tenant" ||
+      forcedMode === "flow_tenant" ||
+      forcedMode === "license"
+        ? forcedMode
+        : isFlow
+        ? "flow_tenant"
+        : isBid
+        ? "bid_tenant"
+        : "license";
+
     setProvisionResult(null);
+    setProvisionError("");
     setProvisionModalClient(client);
     setProvisionForm({
-      mode: isFlow ? "flow_tenant" : "license",
+      mode: defaultMode,
       product_slug:
         client.product_slug === "sob-medida" ? "gumo-bid" : client.product_slug || "gumo-bid",
       license_type: isDesktopProd ? "desktop" : "web",
@@ -401,20 +420,62 @@ export function ClientsClient({
       tenant_name: client.name || "",
       messages_limit: 200,
       issue_web_license: false,
+      cnpj: client.document || "",
+      owner_name: client.contact_name || client.name || "",
+      owner_email: client.email || "",
+      send_invite_email: true,
     });
   };
 
   const handleConfirmProvision = async (event) => {
     event.preventDefault();
     if (!provisionModalClient || provisioning) return;
-    setProvisioning(true);
+
+    setProvisionError("");
     setFeedback({ type: "", text: "" });
 
-    let expires_at = null;
-    const daysNum = Number(provisionForm.validityDays);
-    if (Number.isFinite(daysNum) && daysNum > 0) {
-      expires_at = new Date(Date.now() + daysNum * 24 * 60 * 60 * 1000).toISOString();
+    let requestBody;
+    if (provisionForm.mode === "bid_tenant") {
+      const cleanTenantName = provisionForm.tenant_name.trim();
+      const cleanOwnerEmail = provisionForm.owner_email.trim().toLowerCase();
+      if (!cleanTenantName) {
+        setProvisionError("Informe o nome da empresa para provisionar no Gumô Bid.");
+        return;
+      }
+      if (!cleanOwnerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanOwnerEmail)) {
+        setProvisionError(
+          "Informe um e-mail válido para o responsável antes de provisionar no Gumô Bid."
+        );
+        return;
+      }
+      requestBody = {
+        mode: "bid_tenant",
+        tenantName: cleanTenantName,
+        cnpj: provisionForm.cnpj.trim(),
+        ownerName: provisionForm.owner_name.trim() || cleanTenantName,
+        ownerEmail: cleanOwnerEmail,
+        sendInviteEmail: Boolean(provisionForm.send_invite_email),
+      };
+    } else {
+      let expires_at = null;
+      const daysNum = Number(provisionForm.validityDays);
+      if (Number.isFinite(daysNum) && daysNum > 0) {
+        expires_at = new Date(Date.now() + daysNum * 24 * 60 * 60 * 1000).toISOString();
+      }
+      requestBody = {
+        mode: provisionForm.mode,
+        product_slug: provisionForm.product_slug,
+        license_type: provisionForm.license_type,
+        plan: provisionForm.plan,
+        max_seats: Number(provisionForm.max_seats) || 1,
+        expires_at,
+        tenant_name: provisionForm.tenant_name.trim() || provisionModalClient.name,
+        messages_limit: Number(provisionForm.messages_limit) || 200,
+        issue_web_license: Boolean(provisionForm.issue_web_license),
+      };
     }
+
+    setProvisioning(true);
 
     try {
       const res = await fetch(
@@ -422,36 +483,46 @@ export function ClientsClient({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: provisionForm.mode,
-            product_slug: provisionForm.product_slug,
-            license_type: provisionForm.license_type,
-            plan: provisionForm.plan,
-            max_seats: Number(provisionForm.max_seats) || 1,
-            expires_at,
-            tenant_name: provisionForm.tenant_name.trim() || provisionModalClient.name,
-            messages_limit: Number(provisionForm.messages_limit) || 200,
-            issue_web_license: Boolean(provisionForm.issue_web_license),
-          }),
+          body: JSON.stringify(requestBody),
         }
       );
       const data = await res.json();
       if (!res.ok) {
-        setFeedback({ type: "danger", text: data?.error || "Erro ao provisionar cliente." });
+        const errMsg = data?.error || "Erro ao provisionar cliente.";
+        setProvisionError(errMsg);
+        setFeedback({ type: "danger", text: errMsg });
       } else {
         setProvisionResult(data);
+        setProvisionError("");
         setReadyToProvisionClient(null);
-        setFeedback({
-          type: "info",
-          text:
-            data.mode === "flow_tenant"
-              ? `Tenant Gumô Flow "${data.telemetrySnapshot?.tenant_name || provisionModalClient.name}" provisionado com cota de ${data.telemetrySnapshot?.messages_limit || 200} msgs/mês da Gumô IA.`
-              : `Licença Ed25519 ${data.license?.license_key || ""} emitida e vinculada a "${provisionModalClient.name}".`,
-        });
+        if (data?.client) {
+          setProvisionModalClient(data.client);
+        }
+
+        let successText = "";
+        if (data.mode === "bid_tenant") {
+          const bid = data.bidProvision || {};
+          const tenantLabel = bid.tenantName || provisionModalClient.name;
+          const baseMsg = bid.alreadyExisted
+            ? `Tenant "${tenantLabel}" (${bid.tenantId || "ativo"}) já existia no Gumô Bid e foi vinculado sem duplicação.`
+            : `Tenant "${tenantLabel}" (${bid.tenantId || "criado"}) provisionado no Gumô Bid com sucesso!`;
+          const emailMsg = bid.inviteEmailSent
+            ? ` E-mail de boas-vindas enviado para ${bid.ownerEmail}.`
+            : " E-mail de boas-vindas não enviado (acesso disponível via Google/Microsoft ou recuperação de senha).";
+          successText = `${baseMsg}${emailMsg}`;
+        } else if (data.mode === "flow_tenant") {
+          successText = `Tenant Gumô Flow "${data.telemetrySnapshot?.tenant_name || provisionModalClient.name}" provisionado com cota de ${data.telemetrySnapshot?.messages_limit || 200} msgs/mês da Gumô IA.`;
+        } else {
+          successText = `Licença Ed25519 ${data.license?.license_key || ""} emitida e vinculada a "${provisionModalClient.name}".`;
+        }
+
+        setFeedback({ type: "info", text: successText });
         await refreshAll();
       }
     } catch {
-      setFeedback({ type: "danger", text: "Falha de rede ao executar provisionamento." });
+      const netErr = "Falha de rede ao executar provisionamento.";
+      setProvisionError(netErr);
+      setFeedback({ type: "danger", text: netErr });
     } finally {
       setProvisioning(false);
     }
@@ -873,17 +944,34 @@ export function ClientsClient({
           <div>
             <strong>1 Clique para Vender — {readyToProvisionClient.name}:</strong> cliente marcado
             como ativo/pago ({CLIENT_PRODUCT_MAP[readyToProvisionClient.product_slug]?.name || readyToProvisionClient.product_slug}).
-            Deseja emitir a licença Ed25519 ou provisionar o tenant agora?
+            Deseja provisionar no Gumô Bid, criar tenant Flow ou emitir licença agora?
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => openProvisionModal(readyToProvisionClient)}
-              disabled={!dbReady}
-            >
-              Emitir Licença / Provisionar
-            </button>
+            {readyToProvisionClient.product_slug === "gumo-bid" ? (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  borderColor: "rgba(16, 185, 129, 0.45)",
+                  background: "var(--success-soft)",
+                  color: "var(--success)",
+                  fontWeight: 600,
+                }}
+                onClick={() => openProvisionModal(readyToProvisionClient, "bid_tenant")}
+                disabled={!dbReady}
+              >
+                Provisionar no Gumô Bid
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => openProvisionModal(readyToProvisionClient)}
+                disabled={!dbReady}
+              >
+                Emitir Licença / Provisionar
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm"
@@ -1092,6 +1180,7 @@ export function ClientsClient({
                       className: "",
                     };
                     const linkedLicense = client.license_id ? licenseMap[client.license_id] : null;
+                    const bidInfo = parseBidProvisionInfo(client.notes);
                     const monthlyImpact = toClientMonthlyMrrCents(client);
                     const waHref = buildWhatsAppLink(
                       client.phone,
@@ -1144,6 +1233,21 @@ export function ClientsClient({
                             <span className={`pill ${contractInfo.className}`} style={{ width: "fit-content" }}>
                               Contrato: {contractInfo.label}
                             </span>
+                            {bidInfo.provisioned && (
+                              <span
+                                className="pill pill-success"
+                                style={{ width: "fit-content" }}
+                                title={`Tenant ${bidInfo.tenantId || "ativo"}${bidInfo.ownerEmail ? ` · ${bidInfo.ownerEmail}` : ""}`}
+                              >
+                                <span className="pill-dot" />
+                                Provisionado no Bid
+                              </span>
+                            )}
+                            {bidInfo.provisioned && bidInfo.tenantId && (
+                              <span className="mono" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                                {bidInfo.tenantId}
+                              </span>
+                            )}
                             {linkedLicense && (
                               <span className="mono" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
                                 {linkedLicense.license_key}
@@ -1153,6 +1257,25 @@ export function ClientsClient({
                         </td>
                         <td>
                           <div className="license-actions-wrap">
+                            {(client.product_slug === "gumo-bid" ||
+                              client.product_slug === "gumo-lances") && (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                style={{
+                                  borderColor: "rgba(16, 185, 129, 0.45)",
+                                  background: bidInfo.provisioned
+                                    ? "transparent"
+                                    : "var(--success-soft)",
+                                  color: "var(--success)",
+                                  fontWeight: 600,
+                                }}
+                                onClick={() => openProvisionModal(client, "bid_tenant")}
+                                disabled={!dbReady}
+                              >
+                                Provisionar no Gumô Bid
+                              </button>
+                            )}
                             {client.status === "active" && (
                               <button
                                 type="button"
@@ -1636,7 +1759,7 @@ export function ClientsClient({
             </div>
 
             <div className="license-modal-body">
-              <div className="form-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+              <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
                 <div className="field">
                   <label htmlFor="cli-name">Empresa / Nome do Cliente *</label>
                   <input
@@ -1816,6 +1939,79 @@ export function ClientsClient({
                     placeholder="Condições combinadas, escopo ou detalhes de cobrança..."
                   />
                 </div>
+                {clientForm.id && (() => {
+                  const detailBidInfo = parseBidProvisionInfo(clientForm.notes);
+                  return (
+                    <div
+                      className="field"
+                      style={{
+                        gridColumn: "1 / -1",
+                        padding: "12px 14px",
+                        borderRadius: 12,
+                        border: "1px solid var(--border)",
+                        background: "var(--surface-elevated)",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 10,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <strong style={{ fontSize: 13 }}>Gumô Bid Cloud</strong>
+                            {detailBidInfo.provisioned ? (
+                              <span className="pill pill-success">
+                                <span className="pill-dot" />
+                                Provisionado no Bid
+                              </span>
+                            ) : (
+                              <span className="pill">Ainda não provisionado</span>
+                            )}
+                          </div>
+                          <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                            {detailBidInfo.provisioned
+                              ? `Tenant ${detailBidInfo.tenantId || "ativo"}${detailBidInfo.ownerEmail ? ` · ${detailBidInfo.ownerEmail}` : ""}`
+                              : "Crie o tenant e o usuário owner no Gumô Bid em 1 clique com e-mail de boas-vindas."}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{
+                            borderColor: "rgba(16, 185, 129, 0.45)",
+                            background: detailBidInfo.provisioned
+                              ? "transparent"
+                              : "var(--success-soft)",
+                            color: "var(--success)",
+                            fontWeight: 600,
+                          }}
+                          disabled={!dbReady}
+                          onClick={() => {
+                            const draftClient = {
+                              id: clientForm.id,
+                              name: clientForm.name.trim(),
+                              contact_name: clientForm.contact_name.trim(),
+                              email: clientForm.email.trim(),
+                              document: clientForm.document.trim(),
+                              product_slug: clientForm.product_slug,
+                              plan_name: clientForm.plan_name,
+                              notes: clientForm.notes,
+                            };
+                            setClientModalOpen(false);
+                            openProvisionModal(draftClient, "bid_tenant");
+                          }}
+                        >
+                          Provisionar no Gumô Bid
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -2253,283 +2449,486 @@ export function ClientsClient({
       )}
 
       {/* ====================================================================
-          MODAL: 1 CLIQUE PARA VENDER — EMITIR LICENÇA / PROVISIONAR
+          MODAL: 1 CLIQUE PARA VENDER — GUMÔ BID / GUMÔ FLOW / LICENÇA
          ==================================================================== */}
-      {provisionModalClient && (
-        <div
-          className="license-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Emitir Licença ou Provisionar Cliente"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setProvisionModalClient(null);
-          }}
-        >
-          <form className="license-modal" onSubmit={handleConfirmProvision}>
-            <div className="license-modal-header">
-              <div>
-                <h2 className="section-title" style={{ margin: 0 }}>
-                  Emitir Licença / Provisionar
-                </h2>
-                <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--text-secondary)" }}>
-                  Cliente: <strong>{provisionModalClient.name}</strong> ·{" "}
-                  {CLIENT_PRODUCT_MAP[provisionModalClient.product_slug]?.name ||
-                    provisionModalClient.product_slug}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setProvisionModalClient(null)}
+      {provisionModalClient && (() => {
+        const modalBidInfo = parseBidProvisionInfo(provisionModalClient.notes);
+        return (
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Provisionar Cliente ou Emitir Licença"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setProvisionModalClient(null);
+            }}
+          >
+            <form className="license-modal" onSubmit={handleConfirmProvision}>
+              <div
+                className="section-header"
+                style={{
+                  padding: "18px 20px",
+                  marginBottom: 0,
+                  borderBottom: "1px solid var(--border)",
+                }}
               >
-                Fechar
-              </button>
-            </div>
-
-            <div className="license-modal-body">
-              <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <h2 className="section-title" style={{ margin: 0 }}>
+                      {provisionForm.mode === "bid_tenant"
+                        ? "Provisionar no Gumô Bid"
+                        : "Emitir Licença / Provisionar"}
+                    </h2>
+                    {modalBidInfo.provisioned && (
+                      <span className="pill pill-success">
+                        <span className="pill-dot" />
+                        Provisionado no Bid
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--text-secondary)" }}>
+                    Cliente: <strong>{provisionModalClient.name}</strong> ·{" "}
+                    {CLIENT_PRODUCT_MAP[provisionModalClient.product_slug]?.name ||
+                      provisionModalClient.product_slug}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  className={`btn btn-sm ${
-                    provisionForm.mode === "license" ? "btn-primary" : ""
-                  }`}
-                  onClick={() => setProvisionForm({ ...provisionForm, mode: "license" })}
+                  className="btn btn-sm"
+                  onClick={() => setProvisionModalClient(null)}
                 >
-                  Licença Ed25519 (Gumô Bid / Desktop &amp; Web)
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${
-                    provisionForm.mode === "flow_tenant" ? "btn-primary" : ""
-                  }`}
-                  onClick={() => setProvisionForm({ ...provisionForm, mode: "flow_tenant" })}
-                >
-                  Tenant Gumô Flow + Cota Gumô IA
+                  Fechar
                 </button>
               </div>
 
-              {provisionForm.mode === "license" ? (
-                <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="prov-product">Produto</label>
-                    <select
-                      id="prov-product"
-                      className="select"
-                      value={provisionForm.product_slug}
-                      onChange={(e) => {
-                        const slug = e.target.value;
-                        const isDesktop = slug === "gumo-bid" || slug === "gumo-lances";
-                        setProvisionForm({
-                          ...provisionForm,
-                          product_slug: slug,
-                          license_type: isDesktop ? "desktop" : "web",
-                        });
-                      }}
-                    >
-                      <option value="gumo-bid">Gumô Bid (Desktop Ed25519)</option>
-                      <option value="gumo-lances">Gumô Lances (Desktop Ed25519)</option>
-                      <option value="gumo-flow">Gumô Flow (Web)</option>
-                      <option value="gumo-cortex">Gumô Córtex (Web)</option>
-                      <option value="gumo-radar">Gumô Radar (Web)</option>
-                      <option value="gumo-hive">Gumô Hive (Web)</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="prov-type">Tipo</label>
-                    <select
-                      id="prov-type"
-                      className="select"
-                      value={provisionForm.license_type}
-                      onChange={(e) =>
-                        setProvisionForm({ ...provisionForm, license_type: e.target.value })
-                      }
-                    >
-                      <option value="desktop">Desktop (auto-bind máquina)</option>
-                      <option value="web">Web / SaaS</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="prov-plan">Plano</label>
-                    <select
-                      id="prov-plan"
-                      className="select"
-                      value={provisionForm.plan}
-                      onChange={(e) =>
-                        setProvisionForm({ ...provisionForm, plan: e.target.value })
-                      }
-                    >
-                      <option value="trial">Trial</option>
-                      <option value="starter">Starter</option>
-                      <option value="pro">Pro</option>
-                      <option value="enterprise">Enterprise</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="prov-seats">Assentos</label>
-                    <input
-                      id="prov-seats"
-                      type="number"
-                      min={1}
-                      max={100}
-                      className="input mono"
-                      value={provisionForm.max_seats}
-                      onChange={(e) =>
-                        setProvisionForm({ ...provisionForm, max_seats: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="prov-validity">Validade</label>
-                    <select
-                      id="prov-validity"
-                      className="select"
-                      value={provisionForm.validityDays}
-                      onChange={(e) =>
-                        setProvisionForm({ ...provisionForm, validityDays: e.target.value })
-                      }
-                    >
-                      <option value="30">30 dias</option>
-                      <option value="90">90 dias</option>
-                      <option value="365">1 ano (365 dias)</option>
-                      <option value="0">Vitalícia</option>
-                    </select>
-                  </div>
+              <div className="license-modal-body">
+                <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${
+                      provisionForm.mode === "bid_tenant" ? "btn-primary" : ""
+                    }`}
+                    style={
+                      provisionForm.mode === "bid_tenant"
+                        ? { background: "#10B981", borderColor: "#10B981", color: "#FFFFFF" }
+                        : undefined
+                    }
+                    onClick={() => {
+                      setProvisionError("");
+                      setProvisionResult(null);
+                      setProvisionForm({ ...provisionForm, mode: "bid_tenant" });
+                    }}
+                  >
+                    Provisionar no Gumô Bid
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${
+                      provisionForm.mode === "flow_tenant" ? "btn-primary" : ""
+                    }`}
+                    onClick={() => {
+                      setProvisionError("");
+                      setProvisionResult(null);
+                      setProvisionForm({ ...provisionForm, mode: "flow_tenant" });
+                    }}
+                  >
+                    Tenant Gumô Flow + Cota Gumô IA
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${
+                      provisionForm.mode === "license" ? "btn-primary" : ""
+                    }`}
+                    onClick={() => {
+                      setProvisionError("");
+                      setProvisionResult(null);
+                      setProvisionForm({ ...provisionForm, mode: "license" });
+                    }}
+                  >
+                    Licença Ed25519 (Desktop &amp; Web)
+                  </button>
                 </div>
-              ) : (
-                <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="prov-tenant">Nome do Tenant (Gumô Flow)</label>
-                    <input
-                      id="prov-tenant"
-                      className="input"
-                      required
-                      value={provisionForm.tenant_name}
-                      onChange={(e) =>
-                        setProvisionForm({ ...provisionForm, tenant_name: e.target.value })
-                      }
-                    />
+
+                {provisionError && (
+                  <div className="alert-banner is-danger" role="alert" style={{ marginBottom: 14 }}>
+                    {provisionError}
                   </div>
-                  <div className="field">
-                    <label htmlFor="prov-quota">Cota Mensal Gumô IA (msgs/mês)</label>
-                    <input
-                      id="prov-quota"
-                      type="number"
-                      min={10}
-                      max={10000}
-                      className="input mono"
-                      value={provisionForm.messages_limit}
-                      onChange={(e) =>
-                        setProvisionForm({ ...provisionForm, messages_limit: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="field" style={{ gridColumn: "1 / -1" }}>
-                    <label
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        cursor: "pointer",
-                      }}
-                    >
+                )}
+
+                {provisionForm.mode === "bid_tenant" ? (
+                  <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+                    <div className="field">
+                      <label htmlFor="prov-bid-tenant">Empresa / Tenant no Gumô Bid *</label>
                       <input
-                        type="checkbox"
-                        checked={provisionForm.issue_web_license}
+                        id="prov-bid-tenant"
+                        className="input"
+                        required
+                        value={provisionForm.tenant_name}
                         onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, tenant_name: e.target.value })
+                        }
+                        placeholder="Ex.: Construtora Pantanal Ltda"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-bid-cnpj">CNPJ (opcional)</label>
+                      <input
+                        id="prov-bid-cnpj"
+                        className="input mono"
+                        value={provisionForm.cnpj}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, cnpj: e.target.value })
+                        }
+                        placeholder="00.000.000/0001-00"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-bid-owner-name">Nome do Responsável (Owner)</label>
+                      <input
+                        id="prov-bid-owner-name"
+                        className="input"
+                        value={provisionForm.owner_name}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, owner_name: e.target.value })
+                        }
+                        placeholder="Ex.: Maria Souza"
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-bid-owner-email">E-mail do Responsável (Owner) *</label>
+                      <input
+                        id="prov-bid-owner-email"
+                        type="email"
+                        className="input"
+                        required
+                        value={provisionForm.owner_email}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, owner_email: e.target.value })
+                        }
+                        placeholder="responsavel@empresa.com.br"
+                      />
+                    </div>
+                    <div className="field" style={{ gridColumn: "1 / -1" }}>
+                      <label
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={provisionForm.send_invite_email}
+                          onChange={(e) =>
+                            setProvisionForm({
+                              ...provisionForm,
+                              send_invite_email: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>
+                          Enviar e-mail de boas-vindas com link de primeiro acesso (Resend · 48h)
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                ) : provisionForm.mode === "license" ? (
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="prov-product">Produto</label>
+                      <select
+                        id="prov-product"
+                        className="select"
+                        value={provisionForm.product_slug}
+                        onChange={(e) => {
+                          const slug = e.target.value;
+                          const isDesktop = slug === "gumo-bid" || slug === "gumo-lances";
                           setProvisionForm({
                             ...provisionForm,
-                            issue_web_license: e.target.checked,
-                          })
-                        }
-                      />
-                      <span>Emitir também licença Web Ed25519 vinculada a este cliente</span>
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {provisionResult && (
-                <div className="alert-banner is-info" style={{ marginTop: 16 }}>
-                  {provisionResult.license?.license_key && (
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 10,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <div>
-                        <strong>Chave Ed25519 vinculada:</strong>{" "}
-                        <code className="mono">{provisionResult.license.license_key}</code>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() =>
-                          copyText(
-                            "prov-key",
-                            provisionResult.license.license_key,
-                            "Chave de licença copiada."
-                          )
+                            product_slug: slug,
+                            license_type: isDesktop ? "desktop" : "web",
+                          });
+                        }}
+                      >
+                        <option value="gumo-bid">Gumô Bid (Desktop Ed25519)</option>
+                        <option value="gumo-lances">Gumô Lances (Desktop Ed25519)</option>
+                        <option value="gumo-flow">Gumô Flow (Web)</option>
+                        <option value="gumo-cortex">Gumô Córtex (Web)</option>
+                        <option value="gumo-radar">Gumô Radar (Web)</option>
+                        <option value="gumo-hive">Gumô Hive (Web)</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-type">Tipo</label>
+                      <select
+                        id="prov-type"
+                        className="select"
+                        value={provisionForm.license_type}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, license_type: e.target.value })
                         }
                       >
-                        {copiedTag === "prov-key" ? "Copiado ✓" : "Copiar Chave"}
-                      </button>
+                        <option value="desktop">Desktop (auto-bind máquina)</option>
+                        <option value="web">Web / SaaS</option>
+                      </select>
                     </div>
-                  )}
-                  {provisionResult.telemetrySnapshot && (
-                    <div style={{ marginTop: provisionResult.license ? 8 : 0 }}>
-                      <strong>Tenant Flow registrado:</strong>{" "}
-                      {provisionResult.telemetrySnapshot.tenant_name} · Cota{" "}
-                      <span className="mono">
-                        {provisionResult.telemetrySnapshot.messages_used}/
-                        {provisionResult.telemetrySnapshot.messages_limit} msgs
-                      </span>{" "}
-                      ({provisionResult.telemetrySnapshot.month_key})
+                    <div className="field">
+                      <label htmlFor="prov-plan">Plano</label>
+                      <select
+                        id="prov-plan"
+                        className="select"
+                        value={provisionForm.plan}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, plan: e.target.value })
+                        }
+                      >
+                        <option value="trial">Trial</option>
+                        <option value="starter">Starter</option>
+                        <option value="pro">Pro</option>
+                        <option value="enterprise">Enterprise</option>
+                      </select>
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
+                    <div className="field">
+                      <label htmlFor="prov-seats">Assentos</label>
+                      <input
+                        id="prov-seats"
+                        type="number"
+                        min={1}
+                        max={100}
+                        className="input mono"
+                        value={provisionForm.max_seats}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, max_seats: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-validity">Validade</label>
+                      <select
+                        id="prov-validity"
+                        className="select"
+                        value={provisionForm.validityDays}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, validityDays: e.target.value })
+                        }
+                      >
+                        <option value="30">30 dias</option>
+                        <option value="90">90 dias</option>
+                        <option value="365">1 ano (365 dias)</option>
+                        <option value="0">Vitalícia</option>
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="prov-tenant">Nome do Tenant (Gumô Flow)</label>
+                      <input
+                        id="prov-tenant"
+                        className="input"
+                        required
+                        value={provisionForm.tenant_name}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, tenant_name: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="prov-quota">Cota Mensal Gumô IA (msgs/mês)</label>
+                      <input
+                        id="prov-quota"
+                        type="number"
+                        min={10}
+                        max={10000}
+                        className="input mono"
+                        value={provisionForm.messages_limit}
+                        onChange={(e) =>
+                          setProvisionForm({ ...provisionForm, messages_limit: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="field" style={{ gridColumn: "1 / -1" }}>
+                      <label
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={provisionForm.issue_web_license}
+                          onChange={(e) =>
+                            setProvisionForm({
+                              ...provisionForm,
+                              issue_web_license: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>Emitir também licença Web Ed25519 vinculada a este cliente</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
 
-            <div className="license-modal-footer">
-              <a
-                href={`/licencas?prefill=1&product=${encodeURIComponent(
-                  provisionForm.product_slug
-                )}&type=${encodeURIComponent(
-                  provisionForm.license_type
-                )}&name=${encodeURIComponent(
-                  provisionModalClient.name || ""
-                )}&email=${encodeURIComponent(
-                  provisionModalClient.email || ""
-                )}&doc=${encodeURIComponent(
-                  provisionModalClient.document || ""
-                )}&plan=${encodeURIComponent(provisionForm.plan)}`}
-                className="btn btn-sm"
-                style={{ marginRight: "auto" }}
-              >
-                Abrir em /licencas
-              </a>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setProvisionModalClient(null)}
-              >
-                Fechar
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={provisioning}>
-                {provisioning
-                  ? "Provisionando..."
-                  : provisionForm.mode === "flow_tenant"
-                  ? "Registrar Tenant + Cota IA"
-                  : "Emitir Licença Ed25519"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+                {provisionResult && (
+                  <div className="alert-banner is-info" style={{ marginTop: 16 }}>
+                    {provisionResult.bidProvision && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <div>
+                            <strong>
+                              {provisionResult.bidProvision.alreadyExisted
+                                ? "Tenant já existente no Gumô Bid:"
+                                : "Tenant criado no Gumô Bid:"}
+                            </strong>{" "}
+                            <code className="mono">{provisionResult.bidProvision.tenantId}</code>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() =>
+                              copyText(
+                                "prov-bid-id",
+                                provisionResult.bidProvision.tenantId,
+                                "ID do tenant Gumô Bid copiado."
+                              )
+                            }
+                          >
+                            {copiedTag === "prov-bid-id" ? "Copiado ✓" : "Copiar ID"}
+                          </button>
+                        </div>
+                        <div style={{ fontSize: 12.5 }}>
+                          Responsável:{" "}
+                          <strong className="mono">
+                            {provisionResult.bidProvision.ownerEmail}
+                          </strong>{" "}
+                          ·{" "}
+                          {provisionResult.bidProvision.inviteEmailSent
+                            ? "E-mail de boas-vindas enviado pelo Resend ✓"
+                            : "E-mail de boas-vindas não enviado (acesso liberado via Google/Microsoft ou recuperação de senha)."}
+                        </div>
+                        <div>
+                          <a
+                            href={
+                              provisionResult.bidProvision.bidUrl ||
+                              "https://bid.gumovibetech.com.br"
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-sm"
+                          >
+                            Abrir Gumô Bid ↗
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                    {provisionResult.license?.license_key && (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 10,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <div>
+                          <strong>Chave Ed25519 vinculada:</strong>{" "}
+                          <code className="mono">{provisionResult.license.license_key}</code>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() =>
+                            copyText(
+                              "prov-key",
+                              provisionResult.license.license_key,
+                              "Chave de licença copiada."
+                            )
+                          }
+                        >
+                          {copiedTag === "prov-key" ? "Copiado ✓" : "Copiar Chave"}
+                        </button>
+                      </div>
+                    )}
+                    {provisionResult.telemetrySnapshot && (
+                      <div style={{ marginTop: provisionResult.license ? 8 : 0 }}>
+                        <strong>Tenant Flow registrado:</strong>{" "}
+                        {provisionResult.telemetrySnapshot.tenant_name} · Cota{" "}
+                        <span className="mono">
+                          {provisionResult.telemetrySnapshot.messages_used}/
+                          {provisionResult.telemetrySnapshot.messages_limit} msgs
+                        </span>{" "}
+                        ({provisionResult.telemetrySnapshot.month_key})
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="license-modal-footer">
+                {provisionForm.mode !== "bid_tenant" && (
+                  <a
+                    href={`/licencas?prefill=1&product=${encodeURIComponent(
+                      provisionForm.product_slug
+                    )}&type=${encodeURIComponent(
+                      provisionForm.license_type
+                    )}&name=${encodeURIComponent(
+                      provisionModalClient.name || ""
+                    )}&email=${encodeURIComponent(
+                      provisionModalClient.email || ""
+                    )}&doc=${encodeURIComponent(
+                      provisionModalClient.document || ""
+                    )}&plan=${encodeURIComponent(provisionForm.plan)}`}
+                    className="btn btn-sm"
+                    style={{ marginRight: "auto" }}
+                  >
+                    Abrir em /licencas
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setProvisionModalClient(null)}
+                >
+                  Fechar
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={
+                    provisionForm.mode === "bid_tenant"
+                      ? { background: "#10B981", borderColor: "#10B981", color: "#FFFFFF" }
+                      : undefined
+                  }
+                  disabled={provisioning}
+                >
+                  {provisioning
+                    ? provisionForm.mode === "bid_tenant"
+                      ? "Provisionando no Bid..."
+                      : "Provisionando..."
+                    : provisionForm.mode === "bid_tenant"
+                    ? "Provisionar no Gumô Bid"
+                    : provisionForm.mode === "flow_tenant"
+                    ? "Registrar Tenant + Cota IA"
+                    : "Emitir Licença Ed25519"}
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 }

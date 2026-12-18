@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
+import { getEnvVar } from "@/lib/cloudflare-env";
 import {
   computeClientsFinanceKpis,
   listClients,
@@ -8,7 +9,10 @@ import {
   listProposals,
 } from "@/lib/clients-engine";
 import { getLicensesContext } from "@/lib/licenses-server";
-import { provisionClientOneClick } from "@/lib/provisioning-engine";
+import {
+  DEFAULT_BID_URL,
+  provisionClientOneClick,
+} from "@/lib/provisioning-engine";
 
 export const dynamic = "force-dynamic";
 
@@ -36,9 +40,27 @@ export async function POST(request, { params }) {
   }
 
   try {
-    const result = await provisionClientOneClick(db, id, body, keyMaterial);
+    const [syncToken, bidUrl] =
+      body?.mode === "bid_tenant"
+        ? await Promise.all([
+            getEnvVar("NUCLEO_SYNC_TOKEN", ""),
+            getEnvVar("BID_URL", DEFAULT_BID_URL),
+          ])
+        : ["", DEFAULT_BID_URL];
+
+    const result = await provisionClientOneClick(db, id, body, keyMaterial, {
+      syncToken,
+      bidUrl,
+    });
     if (!result) {
       return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 });
+    }
+
+    if (result.ok === false) {
+      return NextResponse.json(
+        { error: result.error || "Erro ao provisionar cliente no Gumô Bid." },
+        { status: result.statusCode || 400 }
+      );
     }
 
     const [clientsRes, invoicesRes, proposalsRes, licenses] = await Promise.all([
@@ -61,10 +83,11 @@ export async function POST(request, { params }) {
         client: result.client,
         license: result.license,
         telemetrySnapshot: result.telemetrySnapshot,
+        bidProvision: result.bidProvision || null,
         licenses,
         kpis,
       },
-      { status: 201 }
+      { status: result.statusCode || 201 }
     );
   } catch (error) {
     return NextResponse.json(
