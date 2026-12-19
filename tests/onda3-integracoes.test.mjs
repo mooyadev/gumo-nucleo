@@ -24,6 +24,7 @@ import {
   syncProductAiUsage,
   upsertAiTelemetrySnapshot,
 } from "../lib/governance-engine.js";
+import { describeFlowProvision, flowProvisionHeading } from "../lib/provision-messages.js";
 import { applyIntegrityMigrations, INTEGRITY_REVISION } from "../lib/integrity-migrations.js";
 import { getOrCreateLicenseKeyMaterial } from "../lib/licenses-engine.js";
 import { LICENSE_PRODUCT_MAP } from "../lib/licenses-crypto.js";
@@ -733,4 +734,61 @@ test("travas: sem next/font, /widget com ?token=, NUCLEO_SYNC_TOKEN como fallbac
   ]) {
     assert.equal(read(rel).includes("dangerouslySetInnerHTML"), false, rel);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Nova empresa em conta existente do Flow (companyAccessEmailSent)
+// ---------------------------------------------------------------------------
+test("provisionamento Flow: lê ownerExisted e companyAccessEmailSent e mostra mensagem de nova empresa", async () => {
+  const db = await freshDb();
+  const client = await seedFlowClient(db);
+  const mock = flowProvisionMock({
+    body: {
+      ok: true,
+      companyId: 77,
+      tenantName: "Distribuidora Boa Safra",
+      ownerEmail: "marina@boasafra.com.br",
+      alreadyExisted: false,
+      ownerExisted: true,
+      inviteEmailSent: false,
+      companyAccessEmailSent: true,
+      inviteSkippedReason: "owner_has_password",
+      ai_monthly_limit: 300,
+    },
+  });
+
+  const res = await provisionClientOneClick(db, client.id, { ai_monthly_limit: 300 }, null, {
+    nowIso: NOW,
+    flowSyncToken: "tok-flow",
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.flowProvision.ownerExisted, true);
+  assert.equal(res.flowProvision.companyAccessEmailSent, true);
+  assert.equal(res.flowProvision.alreadyExisted, false);
+
+  const msg = describeFlowProvision(res.flowProvision);
+  assert.match(msg, /adicionada à conta existente de marina@boasafra\.com\.br/);
+  assert.match(msg, /enviado por e-mail para marina@boasafra\.com\.br/);
+  assert.doesNotMatch(msg, /Convite não enviado/);
+  assert.equal(
+    flowProvisionHeading(res.flowProvision),
+    "Nova empresa adicionada à conta existente no Gumô Flow:"
+  );
+});
+
+test("mensagens do Flow: flags ausentes mantêm o comportamento anterior", () => {
+  const base = { companyId: 42, tenantName: "Boa Safra", ownerEmail: "a@b.com", aiMonthlyLimit: 500 };
+  assert.equal(
+    describeFlowProvision({ ...base, inviteEmailSent: true }),
+    'Empresa "Boa Safra" (#42) criada no Gumô Flow. Cota Gumô IA: 500 msgs/mês. Convite enviado para a@b.com.'
+  );
+  assert.match(describeFlowProvision(base), /Convite não enviado \(já tinha senha/);
+  assert.match(describeFlowProvision({ ...base, alreadyExisted: true }), /já existia no Gumô Flow/);
+  assert.equal(flowProvisionHeading({ ...base, alreadyExisted: true }), "Empresa já existente no Gumô Flow:");
+  assert.equal(flowProvisionHeading(base), "Empresa criada no Gumô Flow:");
+  // Dono já existente sem aviso enviado: não diz "convite não enviado (já tinha senha…)".
+  const noMail = describeFlowProvision({ ...base, ownerExisted: true });
+  assert.match(noMail, /adicionada à conta existente/);
+  assert.doesNotMatch(noMail, /Convite não enviado/);
 });
