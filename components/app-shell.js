@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandIconGumoIA, BrandLogoNucleo, Symbol04A } from "@/components/brand-marks";
@@ -8,7 +8,39 @@ import { GlobalSearchModal } from "@/components/global-search-modal";
 import { GumoIADrawer } from "@/components/gumo-ia-drawer";
 import { usePwaInstall } from "@/components/pwa-register";
 import { NAV_SECTIONS, getRouteMeta } from "@/lib/navigation";
-import { THEME_COOKIE_NAME, normalizeTheme } from "@/lib/theme";
+import {
+  THEME_COLORS,
+  THEME_COOKIE_NAME,
+  THEME_PREFS,
+  THEME_SCHEME_COOKIE_NAME,
+  normalizeTheme,
+  normalizeThemePref,
+  resolveEffectiveTheme,
+} from "@/lib/theme";
+
+const COOKIE_MAX_AGE = 31536000;
+
+function readDeviceScheme() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "dark";
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+/** Aplica o tema efetivo no <html>, grava os cookies e ajusta o meta theme-color. */
+function applyThemeToDocument(pref, effective) {
+  const root = document.documentElement;
+  root.setAttribute("data-theme", effective);
+  root.setAttribute("data-theme-pref", pref);
+  document.cookie = `${THEME_COOKIE_NAME}=${pref}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+  document.cookie = `${THEME_SCHEME_COOKIE_NAME}=${readDeviceScheme()}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+  let meta = document.querySelector('meta[name="theme-color"][data-gumo-theme="true"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute("name", "theme-color");
+    meta.setAttribute("data-gumo-theme", "true");
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute("content", THEME_COLORS[effective] || THEME_COLORS.dark);
+}
 
 const MOBILE_BOTTOM_SHORTCUTS = [
   { href: "/", label: "Cockpit", icon: "cockpit" },
@@ -113,6 +145,7 @@ function NavIcon({ name }) {
 export function AppShell({
   user,
   initialTheme = "dark",
+  initialThemePref = null,
   hasGeminiKey = false,
   searchProducts = [],
   searchInfraCosts = [],
@@ -120,7 +153,11 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [themePref, setThemePref] = useState(normalizeThemePref(initialThemePref ?? initialTheme));
   const [theme, setTheme] = useState(normalizeTheme(initialTheme));
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef(null);
+  const profileButtonRef = useRef(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -173,23 +210,52 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      document.cookie = `${THEME_COOKIE_NAME}=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
-      const nextColor = next === "dark" ? "#09090F" : "#F7F8FC";
-      let meta = document.querySelector('meta[name="theme-color"][data-gumo-theme="true"]');
-      if (!meta) {
-        meta = document.createElement("meta");
-        meta.setAttribute("name", "theme-color");
-        meta.setAttribute("data-gumo-theme", "true");
-        document.head.appendChild(meta);
-      }
-      meta.setAttribute("content", nextColor);
-      return next;
-    });
+  const chooseTheme = useCallback((nextPref) => {
+    const pref = normalizeThemePref(nextPref);
+    const effective = resolveEffectiveTheme(pref, readDeviceScheme());
+    setThemePref(pref);
+    setTheme(effective);
+    applyThemeToDocument(pref, effective);
   }, []);
+
+  // Modo Automático: acompanha a troca claro/escuro do aparelho em tempo real.
+  useEffect(() => {
+    if (themePref !== "system" || typeof window.matchMedia !== "function") return undefined;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const sync = () => {
+      const effective = media.matches ? "light" : "dark";
+      setTheme(effective);
+      applyThemeToDocument("system", effective);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [themePref]);
+
+  // Atalho do ⌘K: alterna entre claro e escuro (sai do Automático).
+  const toggleTheme = useCallback(() => {
+    chooseTheme(theme === "dark" ? "light" : "dark");
+  }, [chooseTheme, theme]);
+
+  // Menu de perfil: fecha com clique fora e Esc (devolvendo o foco ao botão).
+  useEffect(() => {
+    if (!profileOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (profileRef.current && !profileRef.current.contains(event.target)) setProfileOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+        profileButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileOpen]);
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -300,40 +366,68 @@ export function AppShell({
             </button>
           )}
 
-          <div className="sidebar-user-card">
-            <div
-              className={`sidebar-avatar ${user?.picture ? "has-picture" : ""}`.trim()}
-              aria-hidden="true"
-              title={userInitials}
-            >
-              {user?.picture ? (
-                <img src={user.picture} alt="" referrerPolicy="no-referrer" />
-              ) : (
-                <Symbol04A size={20} />
-              )}
-            </div>
-            <div className="sidebar-user-meta">
-              <div className="sidebar-user-name">{user?.name || "Fundador"}</div>
-              <div className="sidebar-user-email mono">{user?.email}</div>
-            </div>
-          </div>
-
-          <div className="sidebar-footer-actions">
+          <div className="sidebar-profile" ref={profileRef}>
+            {profileOpen && (
+              <div className="sidebar-profile-menu" role="menu" aria-label="Perfil e preferências">
+                <div className="sidebar-profile-menu-head">
+                  <div className="sidebar-user-name">{user?.name || "Fundador"}</div>
+                  <div className="sidebar-user-email mono">{user?.email}</div>
+                </div>
+                <div className="sidebar-profile-section-label" id="sidebar-theme-label">
+                  Tema
+                </div>
+                <div className="sidebar-theme-options" role="group" aria-labelledby="sidebar-theme-label">
+                  {THEME_PREFS.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={themePref === option.id}
+                      className={`sidebar-theme-option ${themePref === option.id ? "is-active" : ""}`.trim()}
+                      onClick={() => chooseTheme(option.id)}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="sidebar-profile-divider" role="separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="sidebar-profile-item is-danger"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                >
+                  {loggingOut ? "Saindo..." : "Sair"}
+                </button>
+              </div>
+            )}
             <button
               type="button"
-              className="icon-btn"
-              onClick={toggleTheme}
-              title="Alternar tema escuro/claro"
+              ref={profileButtonRef}
+              className="sidebar-user-card sidebar-profile-trigger"
+              aria-haspopup="menu"
+              aria-expanded={profileOpen}
+              onClick={() => setProfileOpen((open) => !open)}
             >
-              <span>{theme === "dark" ? "☀ Claro" : "☾ Escuro"}</span>
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={handleLogout}
-              disabled={loggingOut}
-            >
-              <span>{loggingOut ? "Saindo..." : "Sair"}</span>
+              <span
+                className={`sidebar-avatar ${user?.picture ? "has-picture" : ""}`.trim()}
+                aria-hidden="true"
+                title={userInitials}
+              >
+                {user?.picture ? (
+                  <img src={user.picture} alt="" referrerPolicy="no-referrer" />
+                ) : (
+                  <Symbol04A size={20} />
+                )}
+              </span>
+              <span className="sidebar-user-meta">
+                <span className="sidebar-user-name">{user?.name || "Fundador"}</span>
+                <span className="sidebar-user-email mono">{user?.email}</span>
+              </span>
+              <span className="sidebar-profile-chevron" aria-hidden="true">
+                {profileOpen ? "▾" : "▴"}
+              </span>
             </button>
           </div>
         </div>

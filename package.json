@@ -1,6 +1,6 @@
 {
   "name": "gumo-nucleo",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "description": "Gumô Núcleo — Central operacional interna exclusiva da Gumô Vibe Tech.",
@@ -13,7 +13,7 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "guard": "node scripts/gumo-guard.mjs",
-    "test": "node --test tests/onda1.test.mjs tests/onda2.test.mjs tests/onda3.test.mjs tests/onda4.test.mjs tests/onda5.test.mjs tests/pwa.test.mjs tests/governance.test.mjs tests/governanca.test.mjs tests/monitor-widget.test.mjs tests/widget-page.test.mjs tests/provision-bid.test.mjs tests/catalog-brand.test.mjs tests/polish-visual-pix.test.mjs"
+    "test": "node --test tests/onda1.test.mjs tests/onda2.test.mjs tests/onda3.test.mjs tests/onda4.test.mjs tests/onda5.test.mjs tests/pwa.test.mjs tests/governance.test.mjs tests/governanca.test.mjs tests/monitor-widget.test.mjs tests/widget-page.test.mjs tests/provision-bid.test.mjs tests/catalog-brand.test.mjs tests/polish-visual-pix.test.mjs tests/onda3-integracoes.test.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.0",

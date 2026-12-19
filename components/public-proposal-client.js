@@ -106,6 +106,8 @@ export function PublicProposalClient({ initialProposal }) {
                 ? "pill-success"
                 : proposal.status === "declined"
                 ? "pill-danger"
+                : proposal.is_expired
+                ? "pill-warning"
                 : "pill-cyan"
             }`}
           >
@@ -114,6 +116,8 @@ export function PublicProposalClient({ initialProposal }) {
               ? "Proposta Aprovada"
               : proposal.status === "declined"
               ? "Proposta Recusada"
+              : proposal.is_expired
+              ? "Proposta Vencida"
               : "Aguardando Aprovação"}
           </span>
         </header>
@@ -219,6 +223,26 @@ export function PublicProposalClient({ initialProposal }) {
               <p style={{ margin: "0 0 14px 0", color: "var(--text-secondary)", fontSize: 14 }}>
                 Registrada por <strong>{proposal.accepted_by || proposal.client_name}</strong>. Se
                 quiser revisar o escopo ou negociar condições, chame a gente no WhatsApp.
+              </p>
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary"
+              >
+                Falar no WhatsApp
+              </a>
+            </div>
+          ) : proposal.is_expired ? (
+            <div className="proposal-status-box" role="status">
+              <h2 className="section-title" style={{ marginBottom: 6 }}>
+                Proposta vencida
+              </h2>
+              <p style={{ margin: "0 0 14px 0", color: "var(--text-secondary)", fontSize: 14 }}>
+                Esta proposta era válida até{" "}
+                <strong>{proposal.valid_until ? formatDateBr(proposal.valid_until) : "a data combinada"}</strong>{" "}
+                e não pode mais ser aprovada online. Fale com a gente para receber uma versão
+                atualizada.
               </p>
               <a
                 href={whatsappHref}

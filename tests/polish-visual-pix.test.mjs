@@ -62,7 +62,8 @@ const EXPECTED_ACCENTS = {
 };
 
 test("1. Catálogo revisão 2: cores oficiais v2.7 aplicadas no D1 já existente (revisão 1)", async () => {
-  assert.equal(CATALOG_REVISION, 2);
+  // v1.3.0: revisão 3 (versões Flow 1.9.0 / Bid 4.3.0) roda junto e nunca rebaixa versão.
+  assert.equal(CATALOG_REVISION, 3);
   assert.equal(OFFICIAL_PRODUCT_ACCENTS.length, 7);
 
   const db = createCatalogD1();
@@ -92,14 +93,16 @@ test("1. Catálogo revisão 2: cores oficiais v2.7 aplicadas no D1 já existente
   assert.equal(rows.length, 7);
   assert.equal(
     db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'catalog_revision'").get().value,
-    "2"
+    "3"
   );
   assert.equal((await syncProductCatalog(db)).applied, false);
 });
 
 test("2. Seed inicial já nasce com as cores oficiais", () => {
   const dbSrc = read("lib/db.js");
-  assert.match(dbSrc, /name: "Gumô Flow",\s*accent: "#2563EB"/);
+  // v1.3.0: o Flow do seed vem do catálogo oficial (CATALOG_PRODUCT_FLOW).
+  assert.match(dbSrc, /CATALOG_PRODUCT_FLOW/);
+  assert.match(read("lib/catalog.js"), /name: "Gumô Flow",\s*accent: "#2563EB"/);
   assert.match(dbSrc, /name: "Site Gumô Vibe Tech",\s*accent: "#7C3AED"/);
   assert.match(dbSrc, /name: "Gumô Radar",\s*accent: "#D97706"/);
   assert.match(dbSrc, /name: "Gumô Hive",\s*accent: "#DB2777"/);
@@ -188,7 +191,9 @@ test("5. Rota DELETE /api/invoices/[id] autenticada e botão Excluir com confirm
 
   const ui = read("components/clients-client.js");
   assert.match(ui, /const handleDeleteInvoice = async/);
-  assert.match(ui, /window\.confirm\(`Excluir a cobrança Pix/);
+  // v1.3.0: confirmação no modal v2.7 (components/confirm-dialog.js), sem window.confirm.
+  assert.match(ui, /confirmAction\(\{ title: "Excluir a cobrança Pix\?"/);
+  assert.equal(ui.includes("window.confirm"), false);
   assert.match(ui, /fetch\(`\/api\/invoices\/\$\{inv\.id\}`, \{ method: "DELETE" \}\)/);
   assert.match(ui, /setInvoices\(\(prev\) => prev\.filter/);
   assert.match(ui, /if \(data\?\.kpis\) setKpis\(data\.kpis\)/);

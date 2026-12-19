@@ -12,6 +12,7 @@ import {
   computeContentCounts,
   formatMuseBrief,
 } from "@/lib/content-engine";
+import { useConfirmDialog } from "@/components/confirm-dialog";
 
 const EMPTY_FORM = {
   id: "",
@@ -42,6 +43,7 @@ export function ContentClient({
   dbReady = true,
   dbError = null,
 }) {
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [items, setItems] = useState(initialItems);
   const [counts, setCounts] = useState(initialCounts || computeContentCounts(initialItems));
   const [viewMode, setViewMode] = useState("kanban"); // 'kanban' | 'list'
@@ -208,12 +210,7 @@ export function ContentClient({
 
   const handleDelete = async (item) => {
     if (busyId) return;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Excluir a pauta "${item.title}"?`)
-    ) {
-      return;
-    }
+    if (!(await confirmAction({ title: `Excluir a pauta "${item.title}"?`, message: "Esta ação não pode ser desfeita.", confirmLabel: "Excluir pauta", tone: "danger" }))) return;
     setBusyId(item.id);
     setFeedback({ type: "", text: "" });
     try {
@@ -793,6 +790,7 @@ export function ContentClient({
           </form>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

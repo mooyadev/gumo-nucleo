@@ -174,7 +174,7 @@ test("cálculo de lucro líquido real (MRR - Infra), resumo de saúde e validaç
   assert.equal(isSafeHttpsUrl("https://169.254.169.254/latest"), false);
 });
 
-test("compatibilidade D1: lib/db.js não usa PRAGMA e versiona schema via app_meta com seed Gumô Flow v1.4.0", async () => {
+test("compatibilidade D1: lib/db.js não usa PRAGMA e versiona schema via app_meta com seed Gumô Flow do catálogo", async () => {
   const { readFileSync } = await import("node:fs");
   const dbSource = readFileSync(new URL("../lib/db.js", import.meta.url), "utf8");
   const codeWithoutComments = dbSource
@@ -188,8 +188,11 @@ test("compatibilidade D1: lib/db.js não usa PRAGMA e versiona schema via app_me
     codeWithoutComments,
     /INSERT OR REPLACE INTO app_meta \(key, value\) VALUES \('schema_version', \?\)/
   );
-  assert.match(codeWithoutComments, /repo:\s*"mooyadev\/gumoflow"/);
-  assert.match(codeWithoutComments, /version:\s*"v1\.4\.0"/);
+  // v1.3.0: o seed do Flow vem do catálogo oficial (lib/catalog.js), com a versão atual.
+  assert.match(codeWithoutComments, /CATALOG_PRODUCT_FLOW/);
+  const catalogSource = readFileSync(new URL("../lib/catalog.js", import.meta.url), "utf8");
+  assert.match(catalogSource, /repo:\s*"mooyadev\/gumoflow"/);
+  assert.match(catalogSource, /version:\s*"v1\.9\.0"/);
 });
 
 test("identidade 04A oficial e wrangler.jsonc keep_vars: valida os 4 paths exatos e keep_vars true", async () => {

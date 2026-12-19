@@ -13,6 +13,7 @@ import {
   formatBytes,
   isPreviewableImageMime,
 } from "@/lib/assets-engine";
+import { useConfirmDialog } from "@/components/confirm-dialog";
 
 function formatDateBr(isoStr) {
   if (!isoStr) return "—";
@@ -34,6 +35,7 @@ export function AssetsClient({
   dbReady = true,
   dbError = null,
 }) {
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [assets, setAssets] = useState(initialAssets);
   const [stats, setStats] = useState(initialStats);
 
@@ -228,12 +230,7 @@ export function AssetsClient({
 
   const handleDeleteAsset = async (asset) => {
     if (busyId) return;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Excluir "${asset.title}" do D1 e do Cloudflare R2?`)
-    ) {
-      return;
-    }
+    if (!(await confirmAction({ title: `Excluir "${asset.title}"?`, message: "O arquivo é removido do D1 e do Cloudflare R2. Esta ação não pode ser desfeita.", confirmLabel: "Excluir arquivo", tone: "danger" }))) return;
     setBusyId(asset.id);
     setFeedback({ type: "", text: "" });
     try {
@@ -825,6 +822,7 @@ export function AssetsClient({
           </form>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

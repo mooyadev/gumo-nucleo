@@ -212,7 +212,7 @@ test("3. rota app/widget/page.js: pública por token, full-bleed, sem vazamento 
   assert.equal(isBypassedPath("/"), false);
 });
 
-test("4. atalho em /infra e versão 1.2.1 sincronizada", () => {
+test("4. atalho em /infra e versão 1.3.0 sincronizada", () => {
   const panel = read("components/monitor-panel.js");
   assert.match(panel, /https:\/\/nucleo\.gumovibetech\.com\.br\/widget\?token=SEU_WIDGET_TOKEN/);
   assert.match(panel, /https:\/\/nucleo\.gumovibetech\.com\.br\/api\/widget\/status\?token=SEU_WIDGET_TOKEN/);
@@ -220,8 +220,8 @@ test("4. atalho em /infra e versão 1.2.1 sincronizada", () => {
 
   const pkg = JSON.parse(read("package.json"));
   const manifest = JSON.parse(read("gumo.manifest.json"));
-  assert.equal(pkg.version, "1.2.1");
-  assert.equal(manifest.version, "1.2.1");
-  assert.match(read("lib/health.js"), /cachedVersion = "1\.2\.1"/);
-  assert.match(read("docs/CHANGELOG.md"), /## \[1\.2\.1\]/);
+  assert.equal(pkg.version, "1.3.0");
+  assert.equal(manifest.version, "1.3.0");
+  assert.match(read("lib/health.js"), /cachedVersion = "1\.3\.0"/);
+  assert.match(read("docs/CHANGELOG.md"), /## \[1\.3\.0\]/);
 });

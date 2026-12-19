@@ -25,6 +25,7 @@ import {
   computePriorityScore,
 } from "@/lib/cortex-engine";
 import { formatBRLFromCents, parseBRLToCents } from "@/lib/metrics";
+import { useConfirmDialog } from "@/components/confirm-dialog";
 
 const EMPTY_IDEA_FORM = {
   id: "",
@@ -104,6 +105,7 @@ export function CortexClient({
   dbReady = true,
   dbError = null,
 }) {
+  const [confirmAction, confirmDialog] = useConfirmDialog();
   const [activeTab, setActiveTab] = useState("ideas"); // 'ideas' | 'feedbacks' | 'competitors' | 'pricing'
   const [notice, setNotice] = useState({ type: "", text: "" });
   const [busyId, setBusyId] = useState("");
@@ -337,9 +339,7 @@ export function CortexClient({
 
   const removeIdea = async (idea) => {
     if (busyId) return;
-    if (typeof window !== "undefined" && !window.confirm(`Excluir a ideia "${idea.title}"?`)) {
-      return;
-    }
+    if (!(await confirmAction({ title: `Excluir a ideia "${idea.title}"?`, message: "Esta ação não pode ser desfeita.", confirmLabel: "Excluir ideia", tone: "danger" }))) return;
     setBusyId(idea.id);
     try {
       const res = await fetch(`/api/cortex/ideas/${idea.id}`, { method: "DELETE" });
@@ -423,12 +423,7 @@ export function CortexClient({
 
   const removeFeedback = async (fb) => {
     if (busyId) return;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Excluir o feedback de "${fb.client_name}"?`)
-    ) {
-      return;
-    }
+    if (!(await confirmAction({ title: `Excluir o feedback de "${fb.client_name}"?`, message: "Esta ação não pode ser desfeita.", confirmLabel: "Excluir feedback", tone: "danger" }))) return;
     setBusyId(fb.id);
     try {
       const res = await fetch(`/api/cortex/feedbacks/${fb.id}`, { method: "DELETE" });
@@ -509,9 +504,7 @@ export function CortexClient({
 
   const removeCompetitor = async (comp) => {
     if (busyId) return;
-    if (typeof window !== "undefined" && !window.confirm(`Remover "${comp.name}" do radar?`)) {
-      return;
-    }
+    if (!(await confirmAction({ title: `Remover "${comp.name}" do radar?`, message: "O concorrente deixa de aparecer no radar competitivo.", confirmLabel: "Remover", tone: "danger" }))) return;
     setBusyId(comp.id);
     try {
       const res = await fetch(`/api/cortex/competitors/${comp.id}`, { method: "DELETE" });
@@ -607,9 +600,7 @@ export function CortexClient({
 
   const removeScenario = async (sc) => {
     if (busyId) return;
-    if (typeof window !== "undefined" && !window.confirm(`Excluir o cenário "${sc.name}"?`)) {
-      return;
-    }
+    if (!(await confirmAction({ title: `Excluir o cenário "${sc.name}"?`, message: "Esta ação não pode ser desfeita.", confirmLabel: "Excluir cenário", tone: "danger" }))) return;
     setBusyId(sc.id);
     try {
       const res = await fetch(`/api/cortex/pricing/${sc.id}`, { method: "DELETE" });
@@ -2267,6 +2258,7 @@ export function CortexClient({
           </form>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }
