@@ -4,6 +4,21 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [1.4.0] — 2026-12-19 (Autopreenchimento de dados empresariais por CNPJ)
+
+### Adicionado
+- **`GET /api/cnpj/[cnpj]` (sessão obrigatória):** a consulta passa sempre pelo backend (nunca direto do navegador). Valida os 14 dígitos e os dígitos verificadores antes de qualquer chamada externa (400 em pt-BR se inválido).
+  - Cascata de 3 provedores gratuitos com timeout de 4 s cada: BrasilAPI → Minha Receita → CNPJ.ws. Só avança em erro de rede, timeout, 429, 5xx ou resposta ilegível; um 404 real (CNPJ inexistente) encerra com 404; todos falhando → 503 amigável.
+  - Cache de 24 h dos CNPJs encontrados (Cache API da Cloudflare + memória do isolate) e `Cache-Control: private, max-age=86400`; 404/503 não entram no cache.
+  - Resposta normalizada igual nos 3 provedores: `cnpj`, `razao_social`, `nome_fantasia`, `situacao_cadastral`, `email`, `telefone`, `cep`, `logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, `cnae_principal`, `source` (`lib/cnpj-lookup.js`, `lib/cnpj-format.js`).
+- **Campo de CNPJ com busca (`components/cnpj-lookup-field.js`):** máscara automática, botão "Buscar CNPJ", busca automática com debounce ao completar 14 dígitos válidos, spinner discreto e selo da situação cadastral (verde `ATIVA`, amarelo `SUSPENSA`/`INAPTA`, vermelho `BAIXADA`/`NULA`). Preenche só os campos vazios; o que já foi digitado só muda pela ação "Atualizar com os dados da Receita". Falha mostra aviso suave e tudo segue liberado para preenchimento manual.
+  - **`/clientes` (novo/editar):** CPF/CNPJ com máscara de CPF até 11 dígitos (CPF nunca dispara a busca); com CNPJ preenche empresa, e-mail e telefone vazios.
+  - **Modal de provisionamento (Bid e Flow):** o CNPJ sugere o nome da empresa/tenant.
+- Testes em `tests/cnpj.test.mjs` (dígitos verificadores, normalização dos 3 provedores, cascata com mock de `fetch`, cache e mesclagem).
+
+### Alterado
+- Versão sincronizada para `1.4.0` em `package.json`, `gumo.manifest.json` e `lib/health.js`. Sem migração no D1; `SCHEMA_VERSION` segue `7`.
+
 ## [1.3.0] — 2026-12-18 (Onda 3: provisionamento real Flow + Bid, telemetria unificada, propostas seguras e menu de perfil)
 
 ### Provisionamento 1-clique real
