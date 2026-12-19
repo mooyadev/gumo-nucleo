@@ -4,6 +4,14 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [Não lançado] — Ajustes de provisionamento Flow e cadastro por CNPJ
+
+### Alterado
+- **Provisionamento Flow — nova empresa em conta existente:** `provisionClientOnFlow` passa a ler `ownerExisted` e `companyAccessEmailSent` da resposta de `POST /api/internal/provision-tenant`. Com `companyAccessEmailSent = true`, `/clientes` informa que a nova empresa foi adicionada à conta existente e que o aviso foi enviado por e-mail (no lugar de "Convite não enviado (já tinha senha…)"). Mensagens centralizadas em `lib/provision-messages.js`.
+- **`/clientes` (novo/editar):** o campo `CPF / CNPJ` (com "Buscar CNPJ" e selo de situação) passa a ser o 1º campo do formulário, acima de `Empresa / Nome do Cliente`.
+- **`GET /api/cnpj/[cnpj]`:** novo campo normalizado `contato_sugerido` (aditivo aos 15 existentes) — 1º sócio/administrador do QSA (`qsa` na BrasilAPI/Minha Receita, `socios` no CNPJ.ws) ou, sem QSA, o nome do MEI sem o prefixo numérico da razão social, em Title Case. Preenche `Nome do Contato` em `/clientes` apenas quando vazio.
+- Testes em `tests/onda3-integracoes.test.mjs` e `tests/cnpj.test.mjs`. Sem migração; `SCHEMA_VERSION` segue `7`.
+
 ## [1.4.0] — 2026-12-19 (Autopreenchimento de dados empresariais por CNPJ)
 
 ### Adicionado

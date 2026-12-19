@@ -25,6 +25,9 @@ import {
   normalizeBrasilApi,
   normalizeCnpjWs,
   normalizeMinhaReceita,
+  extractContatoSugerido,
+  stripMeiDocumentPrefix,
+  toTitleCaseName,
 } from "../lib/cnpj-lookup.js";
 
 const VALID = "11.222.333/0001-81";
@@ -120,7 +123,7 @@ test("CNPJ inválido → 400 em pt-BR sem chamar nenhum provedor", async () => {
 
 // --- 2. Normalização dos 3 provedores -------------------------------------------
 test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato", () => {
-  const keys = ["cnpj", "razao_social", "nome_fantasia", "situacao_cadastral", "email", "telefone", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cnae_principal", "source"];
+  const keys = ["cnpj", "razao_social", "nome_fantasia", "situacao_cadastral", "email", "telefone", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cnae_principal", "source", "contato_sugerido"];
 
   const a = normalizeBrasilApi(BRASILAPI, VALID_DIGITS);
   assert.deepEqual(Object.keys(a), keys);
@@ -140,6 +143,7 @@ test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato",
     uf: "MT",
     cnae_principal: "6201-5/01 - Desenvolvimento de programas de computador sob encomenda",
     source: "brasilapi",
+    contato_sugerido: "",
   });
 
   const b = normalizeMinhaReceita(MINHARECEITA, VALID_DIGITS);
@@ -168,6 +172,7 @@ test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato",
     uf: "MT",
     cnae_principal: "6201-5/01 - Desenvolvimento de programas de computador sob encomenda",
     source: "cnpjws",
+    contato_sugerido: "",
   });
 
   // Resposta vazia não quebra o normalizador.
@@ -371,4 +376,64 @@ test("Núcleo: rota autenticada /api/cnpj/[cnpj], /clientes e modal de provision
     assert.equal(read(rel).includes("dangerouslySetInnerHTML"), false, rel);
   }
   assert.equal(/from\s+["']next\/font/.test(read("app/layout.js")), false, "<link> do Google Fonts preservado");
+});
+
+// --- contato_sugerido (QSA ou MEI) ---------------------------------------------
+test("contato_sugerido: 1º sócio/administrador do QSA em Title Case nos 3 provedores", () => {
+  const qsa = [
+    { nome_socio: "MARIA DAS GRACAS DE OLIVEIRA", qualificacao_socio: "Sócio-Administrador" },
+    { nome_socio: "JOSE SILVA", qualificacao_socio: "Sócio" },
+  ];
+  const a = normalizeBrasilApi({ ...BRASILAPI, qsa }, VALID_DIGITS);
+  assert.equal(a.contato_sugerido, "Maria das Gracas de Oliveira");
+  assert.equal(normalizeMinhaReceita({ ...MINHARECEITA, qsa }, VALID_DIGITS).contato_sugerido, "Maria das Gracas de Oliveira");
+
+  const c = normalizeCnpjWs(
+    { ...CNPJWS, socios: [{ nome: "ANA PAULA SOUZA-LIMA", qualificacao_socio: { descricao: "Administrador" } }] },
+    VALID_DIGITS
+  );
+  assert.equal(c.contato_sugerido, "Ana Paula Souza-Lima");
+
+  // Os 15 campos anteriores continuam iguais; contato_sugerido é aditivo.
+  const { contato_sugerido: _a, ...rest } = a;
+  const { contato_sugerido: _b, ...baseline } = normalizeBrasilApi(BRASILAPI, VALID_DIGITS);
+  assert.equal(Object.keys(rest).length, 15);
+  assert.deepEqual(rest, baseline);
+});
+
+test("contato_sugerido: MEI sem QSA usa a razão social sem o prefixo numérico", () => {
+  const mei = { ...BRASILAPI, razao_social: "42.648.536 NAYANE BELO VINHAL", qsa: [] };
+  assert.equal(normalizeBrasilApi(mei, VALID_DIGITS).contato_sugerido, "Nayane Belo Vinhal");
+  assert.equal(
+    normalizeCnpjWs({ ...CNPJWS, razao_social: "42.648.536 NAYANE BELO VINHAL" }, VALID_DIGITS).contato_sugerido,
+    "Nayane Belo Vinhal"
+  );
+  assert.equal(stripMeiDocumentPrefix("123.456.789-09 JOAO DA SILVA"), "JOAO DA SILVA");
+  assert.equal(stripMeiDocumentPrefix("42648536 NAYANE"), "NAYANE");
+
+  // Razão social comum, número curto ou sem nome → sem sugestão.
+  assert.equal(stripMeiDocumentPrefix("EMPRESA EXEMPLO LTDA"), "");
+  assert.equal(stripMeiDocumentPrefix("3M DO BRASIL LTDA"), "");
+  assert.equal(stripMeiDocumentPrefix("123 COMERCIO LTDA"), "");
+  assert.equal(stripMeiDocumentPrefix("42.648.536"), "");
+  assert.equal(normalizeBrasilApi(BRASILAPI, VALID_DIGITS).contato_sugerido, "");
+
+  // QSA tem prioridade sobre o nome do MEI; QSA sem nome cai para o MEI.
+  assert.equal(
+    extractContatoSugerido({ qsa: [{ nome_socio: "CARLOS NUNES" }], razaoSocial: "42.648.536 NAYANE BELO VINHAL" }),
+    "Carlos Nunes"
+  );
+  assert.equal(
+    extractContatoSugerido({ qsa: [{ nome_socio: "" }], razaoSocial: "42.648.536 NAYANE BELO VINHAL" }),
+    "Nayane Belo Vinhal"
+  );
+  assert.equal(toTitleCaseName("  JOÃO  DOS  SANTOS E SILVA "), "João dos Santos e Silva");
+});
+
+test("contato_sugerido no formulário: preenche Nome do Contato só quando vazio", () => {
+  const suggestion = { contact_name: "Nayane Belo Vinhal" };
+  assert.deepEqual(planCnpjAutofill({ contact_name: "" }, suggestion).fills, suggestion);
+  const typed = planCnpjAutofill({ contact_name: "Fulano" }, suggestion);
+  assert.deepEqual(typed.fills, {});
+  assert.deepEqual(typed.conflicts, suggestion, "o digitado só muda pela ação explícita do usuário");
 });

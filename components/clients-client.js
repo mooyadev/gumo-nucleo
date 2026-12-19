@@ -17,6 +17,7 @@ import {
 import { DEFAULT_PIX_CONFIG, PIX_KEY_TYPES, generatePixBrCode } from "@/lib/pix";
 import { useConfirmDialog } from "@/components/confirm-dialog";
 import { CnpjLookupField } from "@/components/cnpj-lookup-field";
+import { describeFlowProvision, flowProvisionHeading } from "@/lib/provision-messages";
 
 const CLIENT_STATUS_META = {
   active: { label: "Ativo", className: "pill-success" },
@@ -553,13 +554,7 @@ export function ClientsClient({
             setFeedback({ type: "danger", text: errMsg });
             return;
           }
-          const baseMsg = flow.alreadyExisted
-            ? `Empresa "${flow.tenantName}" (#${flow.companyId}) já existia no Gumô Flow e foi vinculada sem duplicação.`
-            : `Empresa "${flow.tenantName}" (#${flow.companyId}) criada no Gumô Flow.`;
-          const emailMsg = flow.inviteEmailSent
-            ? ` Convite enviado para ${flow.ownerEmail}.`
-            : " Convite não enviado (já tinha senha, convite pendente ou Resend não configurado).";
-          successText = `${baseMsg} Cota Gumô IA: ${flow.aiMonthlyLimit} msgs/mês.${emailMsg}`;
+          successText = describeFlowProvision(flow);
         } else {
           successText = `Licença Ed25519 ${data.license?.license_key || ""} emitida e vinculada a "${provisionModalClient.name}".`;
         }
@@ -1892,6 +1887,31 @@ export function ClientsClient({
             <div className="license-modal-body">
               <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
                 <div className="field">
+                  <label htmlFor="cli-doc">CPF / CNPJ (opcional)</label>
+                  {/* CNPJ de 14 dígitos busca na Receita e preenche nome, contato, e-mail e telefone vazios; CPF nunca busca. */}
+                  <CnpjLookupField
+                    id="cli-doc"
+                    allowCpf
+                    inputClassName="input"
+                    value={clientForm.document}
+                    onValueChange={(next) => setClientForm((prev) => ({ ...prev, document: next }))}
+                    fieldLabels={{
+                      name: "Empresa / Cliente",
+                      contact_name: "Nome do Contato",
+                      email: "E-mail",
+                      phone: "Telefone",
+                    }}
+                    buildFields={(data) => ({
+                      name: data.nome_fantasia || data.razao_social,
+                      contact_name: data.contato_sugerido,
+                      email: data.email,
+                      phone: data.telefone,
+                    })}
+                    readValues={() => clientForm}
+                    applyValues={(values) => setClientForm((prev) => ({ ...prev, ...values }))}
+                  />
+                </div>
+                <div className="field">
                   <label htmlFor="cli-name">Empresa / Nome do Cliente *</label>
                   <input
                     id="cli-name"
@@ -1933,25 +1953,6 @@ export function ClientsClient({
                     value={clientForm.phone}
                     onChange={(e) => setClientForm({ ...clientForm, phone: e.target.value })}
                     placeholder="(65) 99999-0000"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="cli-doc">CPF / CNPJ (opcional)</label>
-                  {/* CNPJ de 14 dígitos busca na Receita e preenche nome, e-mail e telefone vazios; CPF nunca busca. */}
-                  <CnpjLookupField
-                    id="cli-doc"
-                    allowCpf
-                    inputClassName="input"
-                    value={clientForm.document}
-                    onValueChange={(next) => setClientForm((prev) => ({ ...prev, document: next }))}
-                    fieldLabels={{ name: "Empresa / Cliente", email: "E-mail", phone: "Telefone" }}
-                    buildFields={(data) => ({
-                      name: data.nome_fantasia || data.razao_social,
-                      email: data.email,
-                      phone: data.telefone,
-                    })}
-                    readValues={() => clientForm}
-                    applyValues={(values) => setClientForm((prev) => ({ ...prev, ...values }))}
                   />
                 </div>
                 <div className="field">
@@ -3056,9 +3057,7 @@ export function ClientsClient({
                     {provisionResult.flowProvision && (
                       <div style={{ marginBottom: 8 }}>
                         <strong>
-                          {provisionResult.flowProvision.alreadyExisted
-                            ? "Empresa já existente no Gumô Flow:"
-                            : "Empresa criada no Gumô Flow:"}
+                          {flowProvisionHeading(provisionResult.flowProvision)}
                         </strong>{" "}
                         <code className="mono">#{provisionResult.flowProvision.companyId}</code> ·{" "}
                         {provisionResult.flowProvision.ownerEmail}
