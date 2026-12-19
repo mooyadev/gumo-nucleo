@@ -16,6 +16,7 @@ import {
 } from "@/lib/metrics";
 import { DEFAULT_PIX_CONFIG, PIX_KEY_TYPES, generatePixBrCode } from "@/lib/pix";
 import { useConfirmDialog } from "@/components/confirm-dialog";
+import { CnpjLookupField } from "@/components/cnpj-lookup-field";
 
 const CLIENT_STATUS_META = {
   active: { label: "Ativo", className: "pill-success" },
@@ -82,6 +83,8 @@ function getEffectiveInvoiceStatus(invoice) {
   }
   return invoice.status || "pending";
 }
+
+const PROVISION_CNPJ_LABELS = { tenant_name: "Empresa / Tenant" };
 
 const EMPTY_CLIENT_FORM = {
   id: "",
@@ -1934,12 +1937,21 @@ export function ClientsClient({
                 </div>
                 <div className="field">
                   <label htmlFor="cli-doc">CPF / CNPJ (opcional)</label>
-                  <input
+                  {/* CNPJ de 14 dígitos busca na Receita e preenche nome, e-mail e telefone vazios; CPF nunca busca. */}
+                  <CnpjLookupField
                     id="cli-doc"
-                    className="input mono"
+                    allowCpf
+                    inputClassName="input"
                     value={clientForm.document}
-                    onChange={(e) => setClientForm({ ...clientForm, document: e.target.value })}
-                    placeholder="00.000.000/0001-00"
+                    onValueChange={(next) => setClientForm((prev) => ({ ...prev, document: next }))}
+                    fieldLabels={{ name: "Empresa / Cliente", email: "E-mail", phone: "Telefone" }}
+                    buildFields={(data) => ({
+                      name: data.nome_fantasia || data.razao_social,
+                      email: data.email,
+                      phone: data.telefone,
+                    })}
+                    readValues={() => clientForm}
+                    applyValues={(values) => setClientForm((prev) => ({ ...prev, ...values }))}
                   />
                 </div>
                 <div className="field">
@@ -2699,14 +2711,15 @@ export function ClientsClient({
                     </div>
                     <div className="field">
                       <label htmlFor="prov-bid-cnpj">CNPJ (opcional)</label>
-                      <input
+                      <CnpjLookupField
                         id="prov-bid-cnpj"
-                        className="input mono"
+                        inputClassName="input"
                         value={provisionForm.cnpj}
-                        onChange={(e) =>
-                          setProvisionForm({ ...provisionForm, cnpj: e.target.value })
-                        }
-                        placeholder="00.000.000/0001-00"
+                        onValueChange={(next) => setProvisionForm((prev) => ({ ...prev, cnpj: next }))}
+                        fieldLabels={PROVISION_CNPJ_LABELS}
+                        buildFields={(data) => ({ tenant_name: data.nome_fantasia || data.razao_social })}
+                        readValues={() => provisionForm}
+                        applyValues={(values) => setProvisionForm((prev) => ({ ...prev, ...values }))}
                       />
                     </div>
                     <div className="field">
@@ -2863,12 +2876,15 @@ export function ClientsClient({
                     </div>
                     <div className="field">
                       <label htmlFor="prov-flow-cnpj">CNPJ (opcional)</label>
-                      <input
+                      <CnpjLookupField
                         id="prov-flow-cnpj"
-                        className="input mono"
+                        inputClassName="input"
                         value={provisionForm.cnpj}
-                        onChange={(e) => setProvisionForm({ ...provisionForm, cnpj: e.target.value })}
-                        placeholder="00.000.000/0001-00"
+                        onValueChange={(next) => setProvisionForm((prev) => ({ ...prev, cnpj: next }))}
+                        fieldLabels={PROVISION_CNPJ_LABELS}
+                        buildFields={(data) => ({ tenant_name: data.nome_fantasia || data.razao_social })}
+                        readValues={() => provisionForm}
+                        applyValues={(values) => setProvisionForm((prev) => ({ ...prev, ...values }))}
                       />
                     </div>
                     <div className="field">
