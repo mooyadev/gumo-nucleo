@@ -123,7 +123,7 @@ test("CNPJ inválido → 400 em pt-BR sem chamar nenhum provedor", async () => {
 
 // --- 2. Normalização dos 3 provedores -------------------------------------------
 test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato", () => {
-  const keys = ["cnpj", "razao_social", "nome_fantasia", "situacao_cadastral", "email", "telefone", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cnae_principal", "source", "contato_sugerido"];
+  const keys = ["cnpj", "razao_social", "nome_fantasia", "situacao_cadastral", "email", "telefone", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cnae_principal", "source", "contato_sugerido", "email_sugerido", "telefone_sugerido"];
 
   const a = normalizeBrasilApi(BRASILAPI, VALID_DIGITS);
   assert.deepEqual(Object.keys(a), keys);
@@ -144,6 +144,8 @@ test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato",
     cnae_principal: "6201-5/01 - Desenvolvimento de programas de computador sob encomenda",
     source: "brasilapi",
     contato_sugerido: "",
+    email_sugerido: "contato@exemplo.com.br",
+    telefone_sugerido: "(65) 3322-1100",
   });
 
   const b = normalizeMinhaReceita(MINHARECEITA, VALID_DIGITS);
@@ -173,6 +175,8 @@ test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato",
     cnae_principal: "6201-5/01 - Desenvolvimento de programas de computador sob encomenda",
     source: "cnpjws",
     contato_sugerido: "",
+    email_sugerido: "financeiro@exemplo.com.br",
+    telefone_sugerido: "(65) 99988-7766",
   });
 
   // Resposta vazia não quebra o normalizador.
@@ -394,9 +398,12 @@ test("contato_sugerido: 1º sócio/administrador do QSA em Title Case nos 3 prov
   );
   assert.equal(c.contato_sugerido, "Ana Paula Souza-Lima");
 
-  // Os 15 campos anteriores continuam iguais; contato_sugerido é aditivo.
-  const { contato_sugerido: _a, ...rest } = a;
-  const { contato_sugerido: _b, ...baseline } = normalizeBrasilApi(BRASILAPI, VALID_DIGITS);
+  // Os 15 campos anteriores continuam iguais; contato_sugerido, email_sugerido e telefone_sugerido são aditivos.
+  const { contato_sugerido: _a, email_sugerido: _ae, telefone_sugerido: _at, ...rest } = a;
+  const { contato_sugerido: _b, email_sugerido: _be, telefone_sugerido: _bt, ...baseline } = normalizeBrasilApi(
+    BRASILAPI,
+    VALID_DIGITS
+  );
   assert.equal(Object.keys(rest).length, 15);
   assert.deepEqual(rest, baseline);
 });
