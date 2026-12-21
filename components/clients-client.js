@@ -1888,7 +1888,8 @@ export function ClientsClient({
               <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
                 <div className="field">
                   <label htmlFor="cli-doc">CPF / CNPJ (opcional)</label>
-                  {/* CNPJ de 14 dígitos busca na Receita e preenche nome, contato, e-mail e telefone vazios; CPF nunca busca. */}
+                  {/* CNPJ de 14 dígitos busca na Receita e preenche nome e contato vazios; e-mail/telefone da Receita
+                      só entram pelo botão "Usar este contato" (podem ser do contador). Google Maps só sob demanda. CPF nunca busca. */}
                   <CnpjLookupField
                     id="cli-doc"
                     allowCpf
@@ -1898,15 +1899,13 @@ export function ClientsClient({
                     fieldLabels={{
                       name: "Empresa / Cliente",
                       contact_name: "Nome do Contato",
-                      email: "E-mail",
-                      phone: "Telefone",
                     }}
                     buildFields={(data) => ({
                       name: data.nome_fantasia || data.razao_social,
                       contact_name: data.contato_sugerido,
-                      email: data.email,
-                      phone: data.telefone,
                     })}
+                    contactFields={{ email: "email", phone: "phone" }}
+                    googlePlaces
                     readValues={() => clientForm}
                     applyValues={(values) => setClientForm((prev) => ({ ...prev, ...values }))}
                   />

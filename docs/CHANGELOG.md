@@ -12,6 +12,11 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 - **`GET /api/cnpj/[cnpj]`:** novo campo normalizado `contato_sugerido` (aditivo aos 15 existentes) — 1º sócio/administrador do QSA (`qsa` na BrasilAPI/Minha Receita, `socios` no CNPJ.ws) ou, sem QSA, o nome do MEI sem o prefixo numérico da razão social, em Title Case. Preenche `Nome do Contato` em `/clientes` apenas quando vazio.
 - Testes em `tests/onda3-integracoes.test.mjs` e `tests/cnpj.test.mjs`. Sem migração; `SCHEMA_VERSION` segue `7`.
 
+### Adicionado — Contato da Receita e telefone comercial pelo Google Maps
+- **`GET /api/cnpj/[cnpj]`:** novos campos `email_sugerido` e `telefone_sugerido` (aditivos). Em `/clientes`, e-mail e telefone da Receita deixam de ser autopreenchidos: aparecem como sugestão com o aviso "Dados da Receita — confirme se não é o contato do contador." e o botão de 1 clique "Usar este contato".
+- **`POST /api/cnpj/[cnpj]/google-places` (sessão obrigatória):** telefone comercial via Google Places API (New) Text Search, só pelo botão "Buscar telefone comercial (Google Maps)". Secret `GOOGLE_PLACES_API_KEY` no Worker; trava rígida de 30 consultas/dia em D1 (`google_places_daily_quota`, só dia + contador); resultado nunca gravado (`Cache-Control: no-store`) e exibido com "Fonte: Google Maps" (`lib/google-places.js`, ADR-010).
+- Testes em `tests/google-places.test.mjs`. `SCHEMA_VERSION` segue `7` (tabela de contador criada sob demanda).
+
 ## [1.4.0] — 2026-12-19 (Autopreenchimento de dados empresariais por CNPJ)
 
 ### Adicionado

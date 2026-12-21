@@ -3984,3 +3984,101 @@ body:has(.gw-root) {
 [data-theme="dark"] .cnpj-lookup-apply {
   color: #C4B5FD;
 }
+
+.cnpj-lookup-apply:disabled {
+  color: var(--text-tertiary);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* Sugestão de contato da Receita + complemento Google Maps (sob demanda) */
+.cnpj-contact-suggestion,
+.cnpj-places-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.cnpj-contact-values,
+.cnpj-places-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.cnpj-contact-hint {
+  flex-basis: 100%;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}
+
+.cnpj-places {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cnpj-places-btn {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cnpj-places-btn:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.cnpj-places-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cnpj-places-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cnpj-places-phone a {
+  color: inherit;
+}
+
+.cnpj-places-result small {
+  flex-basis: 100%;
+  color: var(--text-tertiary);
+}
+
+.cnpj-places-result.is-limit,
+.cnpj-places-result.is-error {
+  border-style: solid;
+  border-color: rgba(245, 158, 11, 0.35);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.cnpj-places-attribution,
+.cnpj-places-attribution a {
+  color: var(--text-tertiary);
+  font-size: 11px;
+}

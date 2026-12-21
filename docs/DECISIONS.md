@@ -88,3 +88,14 @@ Registro das principais decisões técnicas adotadas no **Gumô Núcleo** (`mooy
   - Manter os ids legados (`prod-gumo-lances`, `prod-gumo-cortex`) nas linhas existentes, para não quebrar referências de monitoramento e governança.
   - Calcular a fração de saúde como `online / monitoráveis` (produtos com `health_url` HTTPS) e mostrar planejados e produtos sem URL como detalhe.
 - **Consequências:** Bancos novos e existentes convergem para o mesmo catálogo sem intervenção manual. Uma edição manual feita antes da revisão nos campos de Bid/Docs/IA é sobrescrita uma única vez; edições posteriores são preservadas. Novas correções de catálogo incrementam `CATALOG_REVISION`.
+
+## ADR-010 — Contato da Receita como sugestão e Google Places sem cache, com trava diária
+
+- **Contexto:** O e-mail/telefone cadastrados na Receita Federal muitas vezes são do escritório de contabilidade, e eram autopreenchidos no cadastro de cliente. Para achar o telefone comercial real, a Google Places API (New) ajuda, mas os Termos de Uso da Google Maps Platform proíbem armazenar o conteúdo retornado (exceto `place_id`) e exigem atribuição; a cota gratuita do Text Search Enterprise é de 1.000 chamadas/mês.
+- **Decisão:**
+  - `GET /api/cnpj/[cnpj]` passa a expor `email_sugerido` e `telefone_sugerido` (aditivos; `email`/`telefone` continuam). Em `/clientes` eles não entram mais no autopreenchimento: aparecem com o aviso "Dados da Receita — confirme se não é o contato do contador." e o botão "Usar este contato".
+  - `POST /api/cnpj/[cnpj]/google-places` (sessão obrigatória) monta a busca no servidor só a partir dos dados públicos da Receita (sem texto livre), com a chave `GOOGLE_PLACES_API_KEY` em header e FieldMask mínimo. Acionado apenas pelo botão "Buscar telefone comercial (Google Maps)".
+  - Trava rígida de 30 consultas/dia (fuso de Brasília; 30 × 31 = 930 < 1.000) em uma tabela D1 própria `google_places_daily_quota (day_key, count)`, criada sob demanda com `CREATE TABLE IF NOT EXISTS` (sem `PRAGMA`, `SCHEMA_VERSION` segue `7`). A vaga é reservada antes da chamada com `UPDATE … WHERE count < 30` (atômico); erro também consome. Sem D1 ou sem chave, não chama o Google (*fail-closed*).
+  - Nada do resultado do Places vai para D1, KV, Cache API ou armazenamento do navegador: a resposta sai com `Cache-Control: no-store`, fica só no estado React da tela e sempre exibe "Fonte: Google Maps". Não há botão para gravar o telefone do Places no formulário; a pessoa pode ligar ou copiar.
+- **Consequências:** O cadastro deixa de herdar o contato do contador sem querer, e o custo do Google fica limitado a zero na cota gratuita. Cada clique no botão consome uma das 30 vagas do dia, mesmo repetindo o mesmo CNPJ (não há cache por regra de ToS). Mesmo `lib/google-places.js` replicado no Flow e no Bid.
+
