@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { PilotHealthCard } from "@/components/pilot-health-card";
 import {
   calculateMonthlyInfraCents,
   calculateNetProfitCents,
@@ -64,6 +65,7 @@ export function CockpitClient({
   activeClientsCount = 0,
   dbReady = true,
   dbError = null,
+  pilotHealth = null,
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [checkingUptime, setCheckingUptime] = useState(false);
@@ -338,6 +340,9 @@ export function CockpitClient({
           </div>
         </article>
       </section>
+
+      {/* Saúde dos Pilotos (Health Score de uso — Flow + Bid) */}
+      {dbReady && pilotHealth && <PilotHealthCard rows={pilotHealth.rows} error={pilotHealth.error} />}
 
       {/* Grid de Saúde dos Produtos */}
       <section aria-label="Saúde dos Produtos">

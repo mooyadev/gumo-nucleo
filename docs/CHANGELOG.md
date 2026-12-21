@@ -4,6 +4,14 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [Não lançado] — Saúde dos Pilotos (Health Score de uso)
+
+### Adicionado
+- **Cockpit — card "Saúde dos Pilotos":** clientes provisionados no Flow e no Bid com status **Em risco** (> 7 dias sem atividade, ou 0 ações após 48 h de onboarding), **Atenção** (4–7 dias, ou onboarding < 48 h sem ação), **Ativo** (≤ 3 dias) ou **Sem dados**; mostra empresa, produto, última atividade, ações na semana e botão de WhatsApp do contato. Em risco primeiro. Ícone + texto em cada status e contraste ≥ 4.5:1 nos dois temas (`components/pilot-health-card.js`, `lib/pilot-health.js`, ADR-011).
+- **Sync de 15 min:** `syncProductAiUsage` grava o `activity[]` aditivo do Flow/Bid em `pilot_activity` (uma linha por produto + tenant, só datas e contagem). Versões antigas do Flow/Bid continuam funcionando (nada é gravado).
+- Migração de integridade revisão 2 (`pilot_activity`); `SCHEMA_VERSION` segue `7`.
+- Testes em `tests/pilot-health.test.mjs`.
+
 ## [Não lançado] — Ajustes de provisionamento Flow e cadastro por CNPJ
 
 ### Alterado
