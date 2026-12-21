@@ -4,6 +4,15 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [Não lançado] — Rastreamento de abertura das propostas comerciais
+
+### Adicionado
+- **Abertura do link público:** cada acesso real a `/proposta/[slug]` (e ao novo atalho curto `/p/[slug]`) incrementa `view_count` e grava `first_viewed_at` / `last_viewed_at`. Debounce atômico de 60 s por (proposta, hash SHA-256 do IP com sal do servidor — IP nunca em claro) em `proposal_view_hits`; ignora bots e geradores de preview (WhatsApp, Slack, Telegram, Googlebot, headless, curl…), prefetch do navegador/Next e o fundador com sessão válida. Visualizar não altera `updated_at` (a lista não reordena) e nada disso aparece no portal público (`lib/proposal-views.js`, `lib/proposal-tracking-server.js`, ADR-012).
+- **Push ntfy imediato:** "Prospect X abriu sua proposta comercial (visualização #N)" — prioridade alta na 1ª abertura, normal nas seguintes; enviado em `ctx.waitUntil`, sem atrasar a página do prospect.
+- **`/clientes` → Propostas:** badge de status (Enviada · não aberta / Vista · N× / Aceita / Recusada / Rascunho), linha do tempo Enviada → Vista (X vezes) → Aceita (com data no hover), última visualização e botão "Copiar link" (link curto `/p/<slug>`) com feedback instantâneo "Copiado!".
+- Migração de integridade revisão 3: colunas `first_viewed_at`, `last_viewed_at`, `view_count INTEGER DEFAULT 0` (e `accepted_at`, se faltar) em `proposals` + tabela `proposal_view_hits`. `SCHEMA_VERSION` segue `7`, zero `PRAGMA`.
+- Testes em `tests/proposal-views.test.mjs`.
+
 ## [Não lançado] — Saúde dos Pilotos (Health Score de uso)
 
 ### Adicionado

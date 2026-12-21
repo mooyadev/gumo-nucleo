@@ -133,7 +133,7 @@ test("card: cruza clientes provisionados (Flow #id / Bid tenant) e ordena em ris
 test("migração de integridade revisão 2 cria pilot_activity com chave (produto, tenant)", async () => {
   const db = createD1();
   await applyIntegrityMigrations(db);
-  assert.equal(INTEGRITY_REVISION, 2);
+  assert.ok(INTEGRITY_REVISION >= 2);
   const sql = db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(PILOT_ACTIVITY_TABLE).sql;
   assert.match(sql, /PRIMARY KEY \(product_id, tenant_ref\)/);
   // Banco já na revisão 1 sobe só aplicando a 2 (idempotente).
