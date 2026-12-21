@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getProposalBySlug, toPublicProposalView } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
 import { PublicProposalClient } from "@/components/public-proposal-client";
+import { trackPublicProposalView } from "@/lib/proposal-tracking-server";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,9 @@ export default async function PublicProposalPage({ params }) {
   if (!proposal || proposal.status === "draft") {
     notFound();
   }
+
+  // Abertura real do prospect: conta visualização (debounce 60 s por IP-hash) e avisa via ntfy.
+  await trackPublicProposalView(db, proposal);
 
   return <PublicProposalClient initialProposal={toPublicProposalView(proposal)} />;
 }

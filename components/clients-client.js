@@ -18,6 +18,7 @@ import { DEFAULT_PIX_CONFIG, PIX_KEY_TYPES, generatePixBrCode } from "@/lib/pix"
 import { useConfirmDialog } from "@/components/confirm-dialog";
 import { CnpjLookupField } from "@/components/cnpj-lookup-field";
 import { describeFlowProvision, flowProvisionHeading } from "@/lib/provision-messages";
+import { buildProposalTimeline, proposalEngagementBadge } from "@/lib/proposal-views";
 
 const CLIENT_STATUS_META = {
   active: { label: "Ativo", className: "pill-success" },
@@ -44,13 +45,6 @@ const INVOICE_STATUS_META = {
   pending: { label: "Pendente", className: "pill-warning" },
   overdue: { label: "Vencido", className: "pill-danger" },
   canceled: { label: "Cancelado", className: "" },
-};
-
-const PROPOSAL_STATUS_META = {
-  draft: { label: "Rascunho", className: "" },
-  sent: { label: "Enviada", className: "pill-cyan" },
-  accepted: { label: "Aprovada", className: "pill-success" },
-  declined: { label: "Recusada", className: "pill-danger" },
 };
 
 function centsToInputBRL(cents) {
@@ -917,7 +911,7 @@ export function ClientsClient({
           type: "info",
           text: isEdit
             ? `Proposta "${data.proposal.title}" atualizada.`
-            : `Proposta criada! Link público: /proposta/${data.proposal.slug}`,
+            : `Proposta criada! Link público: /p/${data.proposal.slug}`,
         });
         await refreshAll();
       }
@@ -960,7 +954,7 @@ export function ClientsClient({
 
   const handleDeleteProposal = async (proposal) => {
     if (busyId) return;
-    if (!(await confirmAction({ title: `Excluir a proposta "${proposal.title}"?`, message: "O link público /proposta deixa de funcionar. Esta ação não pode ser desfeita.", confirmLabel: "Excluir proposta", tone: "danger" }))) return;
+    if (!(await confirmAction({ title: `Excluir a proposta "${proposal.title}"?`, message: "O link público da proposta deixa de funcionar. Esta ação não pode ser desfeita.", confirmLabel: "Excluir proposta", tone: "danger" }))) return;
     setBusyId(proposal.id);
     setFeedback({ type: "", text: "" });
     try {
@@ -1689,8 +1683,9 @@ export function ClientsClient({
             <div>
               <h2 className="section-title">Propostas Comerciais &amp; Portal Público</h2>
               <p className="section-desc">
-                Envie propostas com link exclusivo em <code className="mono">/proposta/[slug]</code>{" "}
-                para aprovação online do cliente e converta em cliente ativo com 1 clique.
+                Envie propostas com link exclusivo em <code className="mono">/p/[slug]</code>{" "}
+                para aprovação online do cliente, acompanhe quando o prospect abre (alerta no
+                ntfy) e converta em cliente ativo com 1 clique.
               </p>
             </div>
             <button
@@ -1732,12 +1727,11 @@ export function ClientsClient({
                 <tbody>
                   {proposals.map((prop) => {
                     const prod = CLIENT_PRODUCT_MAP[prop.product_slug];
-                    const statusInfo = PROPOSAL_STATUS_META[prop.status] || {
-                      label: prop.status,
-                      className: "",
-                    };
-                    const publicPath = `/proposta/${prop.slug}`;
+                    const statusInfo = proposalEngagementBadge(prop);
+                    const timeline = buildProposalTimeline(prop);
+                    const publicPath = `/p/${prop.slug}`;
                     const publicUrl = originUrl ? `${originUrl}${publicPath}` : publicPath;
+                    const copied = copiedTag === `prop-${prop.id}`;
 
                     return (
                       <tr key={prop.id}>
@@ -1777,6 +1771,25 @@ export function ClientsClient({
                             <span className="pill-dot" />
                             {statusInfo.label}
                           </span>
+                          <ol className="proposal-timeline" aria-label="Linha do tempo da proposta">
+                            {timeline.map((step) => (
+                              <li
+                                key={step.key}
+                                className={`proposal-timeline-step${step.done ? " is-done" : ""}${
+                                  step.key === "declined" ? " is-declined" : ""
+                                }`}
+                                title={step.at ? formatDateBr(step.at) : undefined}
+                              >
+                                <span className="proposal-timeline-dot" aria-hidden="true" />
+                                <span>{step.label}</span>
+                              </li>
+                            ))}
+                          </ol>
+                          {prop.last_viewed_at && (
+                            <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 4 }}>
+                              Última visualização: {formatDateBr(prop.last_viewed_at)}
+                            </div>
+                          )}
                           <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 4 }}>
                             Validade: {formatDateBr(prop.valid_until)}
                           </div>
@@ -1785,18 +1798,12 @@ export function ClientsClient({
                           <div className="license-actions-wrap">
                             <button
                               type="button"
-                              className="btn btn-sm"
-                              onClick={() =>
-                                copyText(
-                                  `prop-${prop.id}`,
-                                  publicUrl,
-                                  `Link público copiado: ${publicUrl}`
-                                )
-                              }
+                              className={`btn btn-sm${copied ? " btn-copied" : ""}`}
+                              onClick={() => copyText(`prop-${prop.id}`, publicUrl)}
+                              aria-live="polite"
+                              title={publicUrl}
                             >
-                              {copiedTag === `prop-${prop.id}`
-                                ? "Copiado ✓"
-                                : "Copiar Link Público"}
+                              {copied ? "Copiado!" : "Copiar link"}
                             </button>
                             <a
                               href={publicPath}

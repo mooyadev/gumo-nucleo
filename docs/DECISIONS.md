@@ -109,3 +109,14 @@ Registro das principais decisões técnicas adotadas no **Gumô Núcleo** (`mooy
   - Acessibilidade: cada status tem ícone + texto (▲ Em risco, ● Atenção, ? Sem dados, ✓ Ativo) e cores próprias com contraste ≥ 4.5:1 sobre o fundo real nos temas escuro e claro (verificado em teste). Os tokens `--success`/`--warning` do tema claro ficam abaixo de 4.5:1 em texto pequeno e não são usados no selo.
 - **Consequências:** Enquanto o Flow e o Bid não forem publicados com o `activity[]`, os pilotos aparecem como "Sem dados". O score é tão novo quanto o último sync (15 min). Produtos antigos do Flow, sem `updated_at`, só contam quando forem editados.
 
+## ADR-012 — Rastreamento de abertura das propostas com debounce por IP-hash e alerta ntfy
+
+- **Contexto:** O fundador envia propostas por link (`/proposta/[slug]`) e não sabia se o prospect abriu, nem quantas vezes — o melhor momento para fazer follow-up.
+- **Decisão:**
+  - A contagem acontece na renderização do Server Component da página pública (não na API JSON nem no aceite), em `trackPublicProposalView`, que nunca lança: falha de rastreamento não derruba a página do prospect.
+  - Debounce de 60 s por (proposta, `ip_hash`) com um único upsert condicional em `proposal_view_hits` (`ON CONFLICT … DO UPDATE … WHERE last_seen_at <= now − 60 s`) conferindo `meta.changes`: aberturas simultâneas ou F5 contam uma vez. O contador sobe com `UPDATE … RETURNING view_count`, então o número da notificação é o real. Linhas de debounce com mais de 24 h são limpas de forma oportunista.
+  - O IP vira SHA-256 de `SESSION_SECRET:ip` (nunca gravado em claro — LGPD). Ignorados: User-Agent vazio ou de bot/preview de link (os mensageiros abrem a URL para montar o card), prefetch (`next-router-prefetch`, `Sec-Purpose`) e o fundador autenticado no mesmo domínio.
+  - Push via `notifyMobile` (ntfy) em `ctx.waitUntil`; prioridade `high` só na 1ª abertura.
+  - Colunas novas entram pela revisão 3 da migração de integridade (`SCHEMA_VERSION` segue `7`, zero `PRAGMA`). `updated_at` não muda ao visualizar.
+  - Atalho `/p/[slug]` reexporta a mesma página (link curto para WhatsApp); `/proposta/[slug]` continua válido para links já enviados.
+- **Consequências:** Prospects atrás do mesmo NAT dentro de 60 s contam como uma visualização. Um bot com User-Agent de navegador comum ainda pode contar. O tempo de leitura (duração na página) não é medido — só abertura, primeira e última visualização.

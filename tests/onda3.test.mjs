@@ -108,7 +108,10 @@ function createInMemoryD1() {
       accepted_at TEXT,
       accepted_by TEXT,
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      first_viewed_at TEXT,
+      last_viewed_at TEXT,
+      view_count INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_proposals_slug ON proposals(slug);
   `);
