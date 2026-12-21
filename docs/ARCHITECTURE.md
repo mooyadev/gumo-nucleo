@@ -30,7 +30,7 @@ O **Gumô Núcleo** é a central operacional interna e exclusiva do fundador da 
 
 ---
 
-## 3. Módulos Entregues (Ondas 1 a 5 + PWA + Blocos 1 e 3 + v1.2.0)
+## 3. Módulos Entregues (Ondas 1 a 5 + PWA + Blocos 1 e 3 + v1.2.0 a v1.4.0)
 
 | Onda / Bloco | Rota(s) | Capacidades |
 | --- | --- | --- |
@@ -44,12 +44,14 @@ O **Gumô Núcleo** é a central operacional interna e exclusiva do fundador da 
 | **Bloco 3 — IDP, Telemetria IA & 1-Clique** | `POST /api/registry/sync`, `/api/governance/ai-usage`, `POST /api/clients/[id]/provision`, `/infra`, `/clientes` | Webhook autenticado para sync de repositórios GitHub (`repo_registry_sync`), semáforo de Drift e painel de consumo Gumô IA (`ai_telemetry_snapshots`, alerta `>= 80%`) em `/infra`, contexto de governança na Gumô IA e fluxo comercial 1-clique para emissão de licença Ed25519 ou provisionamento de tenant + cota IA. |
 | **v1.2.0 — Monitoramento 24h, Celular & Widget** | `/infra` (aba Monitoramento & Celular), `GET /api/widget/status`, `GET /api/monitor/status`, `POST /api/monitor/run`, `POST /api/monitor/test-alert`, `POST /api/internal/monitor/cron` | Checagem automática a cada 15 min de Site, Flow, Bid e Docs (timeout 8s, `up`/`degraded`/`down`), histórico de 7 dias em `monitor_checks`, alertas anti-spam (queda imediata, lembrete a cada 60 min, recuperação e resumo diário 08:00 AMT) via ntfy + e-mail crítico Resend e JSON compacto para widgets Android (KWGT). |
 | **v1.2.1 — Widget visual** | `/widget?token=` | Página full-bleed sem sessão para o app Web Widget do Android (04A + pill de status, grid 2x2 dos sistemas, MRR, Gumô IA e Uptime 24h, auto-refresh de 5 min, horário em `America/Cuiaba`), fora do grupo `(app)` e com bypass no Service Worker. |
+| **v1.3.0 — Provisionamento real Flow + Bid & Telemetria Unificada** | `/clientes`, `/infra`, `/proposta/[slug]`, `lib/provisioning-engine.js`, `lib/catalog.js` | Provisionamento 1-clique real no Flow (`POST /api/internal/provision-tenant` com multi-empresa e cota IA) e no Bid, telemetria de IA unificada por ID estável (`tenant_ref`), propostas públicas com slug aleatório criptográfico e guarda atômica, exclusão segura de clientes sem cobranças pagas, modal de confirmação v2.7 e tema Claro/Escuro/Automático no perfil. |
+| **v1.4.0 — Autopreenchimento por CNPJ** | `GET /api/cnpj/[cnpj]`, `lib/cnpj-lookup.js`, `components/cnpj-lookup-field.js` | Consulta backend autenticada em cascata (BrasilAPI → Minha Receita → CNPJ.ws, timeout 4s cada) com cache de 24h e normalização (inclui `contato_sugerido` via QSA/MEI) para cadastro em `/clientes` e modal de provisionamento. |
 
 ---
 
 ## 4. Modelo de Dados (Cloudflare D1 — `SCHEMA_VERSION = 7`)
 
-Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero `PRAGMA `**) com deduplicação de concorrência em cold start (`initializedDbs` / `inFlightMigrations`):
+Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero `PRAGMA `**) com deduplicação de concorrência em cold start (`initializedDbs` / `inFlightMigrations`), além de migrações de integridade aditivas (`app_meta.integrity_revision` em `lib/integrity-migrations.js` para índices `UNIQUE` em `proposals.slug` e `licenses.license_key`):
 
 - **v1:** `app_meta`, `products`, `infra_costs`
 - **v2:** `licenses`, `license_events`
@@ -59,7 +61,7 @@ Migrations idempotentes controladas exclusivamente via tabela `app_meta` (**zero
 - **v6:** `repo_registry_sync`, `ai_telemetry_snapshots`
 - **v7:** `monitor_checks` (índice `(service_id, checked_at DESC)`, retenção 7 dias), `monitor_alerts` (estado anti-spam + data do último resumo diário)
 
-**Revisão de catálogo (dados, não schema):** depois das migrations, `syncProductCatalog` (`lib/catalog.js`) aplica uma vez por banco as correções do catálogo oficial, controladas por `app_meta.catalog_revision` (`CATALOG_REVISION = 2`; revisão 2 = cores oficiais v2.7 por produto): Gumô Bid (`bid.gumovibetech.com.br`, `mooyadev/gumo-lances-web`), Gumô Docs (`docs.gumovibetech.com.br`, `mooyadev/gumo-docs`) e Gumô IA (sem o repo arquivado `mooyadev/gumo-cortex`). Para uma nova correção de catálogo, incremente `CATALOG_REVISION` em vez de `SCHEMA_VERSION`.
+**Revisão de catálogo (dados, não schema):** depois das migrations, `syncProductCatalog` (`lib/catalog.js`) aplica uma vez por banco as correções do catálogo oficial, controladas por `app_meta.catalog_revision` (`CATALOG_REVISION = 3`; revisão 2 = cores oficiais v2.7 por produto; revisão 3 = versões mínimas Flow `v1.9.0` e Bid `v4.3.0` sem rebaixar versão maior detectada): Gumô Bid (`bid.gumovibetech.com.br`, `mooyadev/gumo-lances-web`), Gumô Docs (`docs.gumovibetech.com.br`, `mooyadev/gumo-docs`) e Gumô IA (sem o repo arquivado `mooyadev/gumo-cortex`). Para uma nova correção de catálogo, incremente `CATALOG_REVISION` em vez de `SCHEMA_VERSION`.
 
 ---
 
@@ -87,6 +89,6 @@ Cron Trigger (*/15 * * * *)
 ```
 
 - **Por que um wrapper:** o `@opennextjs/cloudflare` gera `.open-next/worker.js` apenas com `fetch`. O `worker-entry.mjs` reexporta o `fetch` e os Durable Objects do OpenNext e adiciona `scheduled`. Como o cron chama a própria rota Next.js in-process, o contexto Cloudflare, o D1 e as migrations via `app_meta` são os mesmos de qualquer requisição.
-- **Secrets:** `NUCLEO_SYNC_TOKEN` (obrigatório para o cron), `NTFY_TOPIC_URL`, `NTFY_TOKEN` (opcional), `RESEND_API_KEY` e `RESEND_FROM` (opcionais), `WIDGET_TOKEN` (widget Android).
+- **Secrets:** `NUCLEO_SYNC_TOKEN` (obrigatório para o cron e fallback permanente para integrações internas; `FLOW_PROVISION_TOKEN` e `BID_PROVISION_TOKEN` são apenas overrides opcionais), `NTFY_TOPIC_URL`, `NTFY_TOKEN` (opcional), `RESEND_API_KEY` e `RESEND_FROM` (opcionais), `WIDGET_TOKEN` (widget Android).
 - **Rotas sem sessão protegidas por token:** `GET /api/widget/status` e a página visual `/widget` (v1.2.1, app Web Widget Android 4x2/4x3, mesma validação `resolveWidgetAccess`) (`WIDGET_TOKEN`, somente leitura do D1, nunca disparam checagens externas) e `POST /api/internal/monitor/cron` (`NUCLEO_SYNC_TOKEN`). Ambas são *fail-closed* e comparam tokens em tempo constante.
 
