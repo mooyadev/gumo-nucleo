@@ -99,3 +99,13 @@ Registro das principais decisões técnicas adotadas no **Gumô Núcleo** (`mooy
   - Nada do resultado do Places vai para D1, KV, Cache API ou armazenamento do navegador: a resposta sai com `Cache-Control: no-store`, fica só no estado React da tela e sempre exibe "Fonte: Google Maps". Não há botão para gravar o telefone do Places no formulário; a pessoa pode ligar ou copiar.
 - **Consequências:** O cadastro deixa de herdar o contato do contador sem querer, e o custo do Google fica limitado a zero na cota gratuita. Cada clique no botão consome uma das 30 vagas do dia, mesmo repetindo o mesmo CNPJ (não há cache por regra de ToS). Mesmo `lib/google-places.js` replicado no Flow e no Bid.
 
+## ADR-011 — Health Score dos pilotos a partir da telemetria do Flow e do Bid
+
+- **Contexto:** O fundador precisa ver no Cockpit quais clientes piloto estão usando o Flow/Bid de verdade. A telemetria existente (`GET /api/internal/ai-usage`) só trazia consumo de IA, e só das empresas que usaram IA no mês.
+- **Decisão:**
+  - Flow (ADR-016 de lá) e Bid (ADR-007 de lá) passam a mandar, no mesmo endpoint e com o mesmo `NUCLEO_SYNC_TOKEN`, um `activity[]` aditivo com todas as empresas: `onboarded_at`, `last_activity_at`, `last_activity_kind` e `actions_7d` (pedido/produto no Flow; licitação/proposta no Bid), calculados com subconsultas nos índices `(empresa, updated_at)`.
+  - O Núcleo grava só a última foto em `pilot_activity` (chave primária `(product_id, tenant_ref)`, criada na revisão 2 da migração de integridade — `SCHEMA_VERSION` segue `7`, zero `PRAGMA`). O Cockpit faz duas leituras pequenas: clientes `gumo-flow`/`gumo-bid` não `churned` (índice `idx_clients_product_slug`) e `pilot_activity` (limite 1000 linhas); o cruzamento é em memória.
+  - Regras: Ativo até 3 dias; Atenção de 3 a 7 dias, ou onboarding há menos de 48 h sem ação; Em risco acima de 7 dias, ou nenhuma ação com onboarding há 48 h ou mais. Sem atividade enviada pelo produto → "Sem dados" (nunca um score inventado). Ordem: Em risco → Atenção → Sem dados → Ativo; dentro do status, quem está parado há mais tempo primeiro.
+  - Acessibilidade: cada status tem ícone + texto (▲ Em risco, ● Atenção, ? Sem dados, ✓ Ativo) e cores próprias com contraste ≥ 4.5:1 sobre o fundo real nos temas escuro e claro (verificado em teste). Os tokens `--success`/`--warning` do tema claro ficam abaixo de 4.5:1 em texto pequeno e não são usados no selo.
+- **Consequências:** Enquanto o Flow e o Bid não forem publicados com o `activity[]`, os pilotos aparecem como "Sem dados". O score é tão novo quanto o último sync (15 min). Produtos antigos do Flow, sem `updated_at`, só contam quando forem editados.
+
