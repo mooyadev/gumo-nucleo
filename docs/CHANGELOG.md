@@ -4,6 +4,14 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
+## [Não lançado]
+
+### Alterado
+- **Interface sem emojis:** `✓`, `✕`, `↗`, `↻` e os símbolos da Saúde dos Pilotos viram ícones SVG em traço fino (`components/icons.js`). Regra permanente no `AGENTS.md`.
+- **Alertas do monitoramento** sem emojis no título e no texto; serviço lento aparece como "(lento)" no resumo diário. O JSON de `GET /api/widget/status` não mudou.
+
+---
+
 ## [1.5.0] — 2026-12-22 (Hardening, propostas rastreadas e saúde dos pilotos)
 
 Fecha tudo o que estava em "[Não lançado]" desde a v1.4.0 e o hardening da auditoria pós-sprint (ADR-013).

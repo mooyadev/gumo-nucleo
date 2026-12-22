@@ -26,6 +26,7 @@ import {
 } from "@/lib/cortex-engine";
 import { formatBRLFromCents, parseBRLToCents } from "@/lib/metrics";
 import { useConfirmDialog } from "@/components/confirm-dialog";
+import { CheckIcon, ExternalLinkIcon } from "@/components/icons";
 
 const EMPTY_IDEA_FORM = {
   id: "",
@@ -1284,7 +1285,7 @@ export function CortexClient({
                             rel="noreferrer"
                             className="btn btn-sm"
                           >
-                            Site ↗
+                            Site <ExternalLinkIcon />
                           </a>
                         )}
                         <span className="mono" style={{ fontSize: 11, color: "var(--text-tertiary)" }}>
@@ -2085,7 +2086,7 @@ export function CortexClient({
                     }
                   }}
                 >
-                  {generatedPromptModal.copied ? "Copiado ✓" : "Copiar Prompt"}
+                  {generatedPromptModal.copied ? <><CheckIcon /> Copiado</> : "Copiar Prompt"}
                 </button>
                 {generatedPromptModal.feedback.status !== "virou_prompt" &&
                   generatedPromptModal.feedback.status !== "resolvido" && (

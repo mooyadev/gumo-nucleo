@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { RefreshIcon } from "@/components/icons";
 
 // 4 peças oficiais exatas do 04A (Modular Engine) no sistema de coordenadas 0..100
 const PIECES_04A = [
@@ -295,7 +296,7 @@ export function LoginKineticCanvas() {
         <p className="login-slogan">Central operacional da Gumô Vibe Tech.</p>
         <button type="button" className="login-replay-hint" onClick={handleReplay}>
           <span>04A · Modular Engine</span>
-          <span>↻ Clique para repetir</span>
+          <span><RefreshIcon size={12} /> Clique para repetir</span>
         </button>
       </div>
     </div>

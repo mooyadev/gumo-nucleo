@@ -13,6 +13,7 @@ import {
   formatMuseBrief,
 } from "@/lib/content-engine";
 import { useConfirmDialog } from "@/components/confirm-dialog";
+import { CheckIcon } from "@/components/icons";
 
 const EMPTY_FORM = {
   id: "",
@@ -458,7 +459,7 @@ export function ContentClient({
                               className="btn btn-sm"
                               onClick={() => copyBrief(`brief-${item.id}`, item)}
                             >
-                              {copiedTag === `brief-${item.id}` ? "Brief ✓" : "Muse"}
+                              {copiedTag === `brief-${item.id}` ? <><CheckIcon /> Brief</> : "Muse"}
                             </button>
                             <button
                               type="button"
@@ -558,7 +559,7 @@ export function ContentClient({
                               onClick={() => copyBrief(`brief-${item.id}`, item)}
                             >
                               {copiedTag === `brief-${item.id}`
-                                ? "Brief Copiado ✓"
+                                ? <><CheckIcon /> Brief Copiado</>
                                 : "Copiar Brief pro Muse"}
                             </button>
                             <button
@@ -763,7 +764,7 @@ export function ContentClient({
                   className="btn btn-sm"
                   onClick={() => copyBrief("modal-brief", form)}
                 >
-                  {copiedTag === "modal-brief" ? "Brief Copiado ✓" : "Copiar Brief pro Muse"}
+                  {copiedTag === "modal-brief" ? <><CheckIcon /> Brief Copiado</> : "Copiar Brief pro Muse"}
                 </button>
                 {form.id && (
                   <button

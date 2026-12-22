@@ -14,6 +14,7 @@ import {
   isPreviewableImageMime,
 } from "@/lib/assets-engine";
 import { useConfirmDialog } from "@/components/confirm-dialog";
+import { CheckIcon } from "@/components/icons";
 
 function formatDateBr(isoStr) {
   if (!isoStr) return "—";
@@ -349,7 +350,7 @@ export function AssetsClient({
                   <span className="swatch-meta">
                     <span className="swatch-name">{swatch.name}</span>
                     <span className="swatch-hex mono">
-                      {isCopied ? "Copiado ✓" : swatch.hex}
+                      {isCopied ? <><CheckIcon /> Copiado</> : swatch.hex}
                     </span>
                     <span className="swatch-note">{swatch.note}</span>
                   </span>
@@ -401,7 +402,7 @@ export function AssetsClient({
                   )
                 }
               >
-                {copiedTag === "svg-04a" ? "SVG Copiado ✓" : "Copiar SVG 04A Oficial"}
+                {copiedTag === "svg-04a" ? <><CheckIcon /> SVG Copiado</> : "Copiar SVG 04A Oficial"}
               </button>
               <button
                 type="button"
@@ -414,7 +415,7 @@ export function AssetsClient({
                   )
                 }
               >
-                {copiedTag === "svg-04a-raw" ? "Copiado ✓" : "Copiar Sem Fundo"}
+                {copiedTag === "svg-04a-raw" ? <><CheckIcon /> Copiado</> : "Copiar Sem Fundo"}
               </button>
               <button
                 type="button"

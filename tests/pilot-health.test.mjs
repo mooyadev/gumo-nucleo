@@ -216,7 +216,7 @@ test("leituras do Cockpit: índice em clients.product_slug e chave primária em 
 test("UI: card no Cockpit com ícone + texto, WhatsApp e contraste ≥ 4.5:1 nos dois temas", () => {
   const card = read("components/pilot-health-card.js");
   assert.match(card, /Saúde dos Pilotos/);
-  assert.match(card, /aria-hidden="true">\{row\.status\.icon\}<\/span> \{row\.status\.label\}/, "ícone + texto, nunca só cor");
+  assert.match(card, /<PilotStatusIcon status=\{row\.status\.key\} \/> \{row\.status\.label\}/, "ícone + texto, nunca só cor");
   assert.match(card, /Abrir WhatsApp de/);
   assert.match(card, /rel="noopener noreferrer"/);
   assert.match(card, /timeZone: "America\/Cuiaba"/, "data determinística (sem erro de hidratação)");

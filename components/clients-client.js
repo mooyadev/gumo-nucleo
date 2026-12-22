@@ -19,6 +19,7 @@ import { useConfirmDialog } from "@/components/confirm-dialog";
 import { CnpjLookupField } from "@/components/cnpj-lookup-field";
 import { describeFlowProvision, flowProvisionHeading } from "@/lib/provision-messages";
 import { buildProposalTimeline, proposalEngagementBadge } from "@/lib/proposal-views";
+import { CheckIcon, ExternalLinkIcon, RefreshIcon } from "@/components/icons";
 
 const CLIENT_STATUS_META = {
   active: { label: "Ativo", className: "pill-success" },
@@ -1593,7 +1594,7 @@ export function ClientsClient({
                                 }
                               >
                                 {copiedTag === `inv-${inv.id}`
-                                  ? "Copiado ✓"
+                                  ? <><CheckIcon /> Copiado</>
                                   : "Copiar Pix Copia e Cola"}
                               </button>
                             )}
@@ -1650,7 +1651,7 @@ export function ClientsClient({
                                   )
                                 }
                               >
-                                ↻ Pix
+                                <RefreshIcon /> Pix
                               </button>
                             )}
                             <button
@@ -1811,7 +1812,7 @@ export function ClientsClient({
                               rel="noopener noreferrer"
                               className="btn btn-sm"
                             >
-                              Abrir ↗
+                              Abrir <ExternalLinkIcon />
                             </a>
                             {!prop.client_id && prop.status !== "declined" && (
                               <button
@@ -1826,7 +1827,7 @@ export function ClientsClient({
                               </button>
                             )}
                             {prop.client_id && (
-                              <span className="pill pill-success">Convertida ✓</span>
+                              <span className="pill pill-success"><CheckIcon size={12} /> Convertida</span>
                             )}
                             <button
                               type="button"
@@ -3003,7 +3004,7 @@ export function ClientsClient({
                               )
                             }
                           >
-                            {copiedTag === "prov-bid-id" ? "Copiado ✓" : "Copiar ID"}
+                            {copiedTag === "prov-bid-id" ? <><CheckIcon /> Copiado</> : "Copiar ID"}
                           </button>
                         </div>
                         <div style={{ fontSize: 12.5 }}>
@@ -3013,7 +3014,7 @@ export function ClientsClient({
                           </strong>{" "}
                           ·{" "}
                           {provisionResult.bidProvision.inviteEmailSent
-                            ? "E-mail de boas-vindas enviado pelo Resend ✓"
+                            ? <><CheckIcon /> E-mail de boas-vindas enviado pelo Resend</>
                             : "E-mail de boas-vindas não enviado (acesso liberado via Google/Microsoft ou recuperação de senha)."}
                         </div>
                         <div>
@@ -3026,7 +3027,7 @@ export function ClientsClient({
                             rel="noopener noreferrer"
                             className="btn btn-sm"
                           >
-                            Abrir Gumô Bid ↗
+                            Abrir Gumô Bid <ExternalLinkIcon />
                           </a>
                         </div>
                       </div>
@@ -3056,7 +3057,7 @@ export function ClientsClient({
                             )
                           }
                         >
-                          {copiedTag === "prov-key" ? "Copiado ✓" : "Copiar Chave"}
+                          {copiedTag === "prov-key" ? <><CheckIcon /> Copiado</> : "Copiar Chave"}
                         </button>
                       </div>
                     )}

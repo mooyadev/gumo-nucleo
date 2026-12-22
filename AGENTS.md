@@ -32,6 +32,7 @@ Preserve rigorosamente os tokens oficiais da paleta **v2.7** (Modo Escuro nativo
 | `--fucsia` | `#DB2777` | Token reservado da paleta v2.7 |
 
 - **Tipografia oficial:** `Plus Jakarta Sans` (display/UI) e `JetBrains Mono` (KPIs, valores BRL, chaves Ed25519, URLs e versões).
+- **Sem emojis na interface:** Proibido usar emojis Unicode na interface do produto (botões, badges, títulos, labels e estados vazios); usar sempre ícones SVG monocromáticos do design system (`components/icons.js`).
 
 ---
 
