@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getProposalBySlug, toPublicProposalView } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
+import { getEnvVar } from "@/lib/cloudflare-env";
+import { buildProposalContact } from "@/lib/proposal-response";
 import { PublicProposalClient } from "@/components/public-proposal-client";
 import { trackPublicProposalView } from "@/lib/proposal-tracking-server";
 
@@ -37,5 +39,6 @@ export default async function PublicProposalPage({ params }) {
   // Abertura real do prospect: conta visualização (debounce 60 s por IP-hash) e avisa via ntfy.
   await trackPublicProposalView(db, proposal);
 
-  return <PublicProposalClient initialProposal={toPublicProposalView(proposal)} />;
+  const contact = buildProposalContact(proposal, await getEnvVar("COMMERCIAL_WHATSAPP"));
+  return <PublicProposalClient initialProposal={toPublicProposalView(proposal)} contact={contact} />;
 }

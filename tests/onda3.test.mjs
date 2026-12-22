@@ -402,7 +402,8 @@ test("4. Propostas comerciais: criação, aceite público, bloqueio de dupla res
   assert.equal(acceptRes.body.proposal.accepted_at, nowIso);
   assert.equal(
     acceptRes.body.proposal.accepted_by,
-    "Dra. Camila Souza <camila@aurora.med.br>"
+    "Dra. Camila Souza",
+    "o link público devolve só o nome"
   );
 
   // Tentativa de responder novamente -> 409 Conflict

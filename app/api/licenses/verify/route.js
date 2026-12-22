@@ -4,7 +4,10 @@ import {
   PUBLIC_LICENSE_CORS_HEADERS,
   getLicensesContext,
 } from "@/lib/licenses-server";
+import { getEnvVar } from "@/lib/cloudflare-env";
+import { claimPublicRequest } from "@/lib/public-rate-limit";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function OPTIONS() {
@@ -24,6 +27,25 @@ export async function POST(request) {
         error: dbError || "Motor de licenças temporariamente indisponível.",
       },
       { status: 503, headers: PUBLIC_LICENSE_CORS_HEADERS }
+    );
+  }
+
+  const limit = await claimPublicRequest(db, "license_verify", {
+    headers: request.headers,
+    salt: await getEnvVar("SESSION_SECRET"),
+  });
+  if (!limit.allowed) {
+    // 503, não 4xx: versões do Gumô Bid já publicadas marcam a licença como inativa em qualquer 4xx.
+    return NextResponse.json(
+      {
+        valid: false,
+        code: "RATE_LIMITED",
+        error: "Muitas verificações em sequência. Tente novamente em instantes.",
+      },
+      {
+        status: 503,
+        headers: { ...PUBLIC_LICENSE_CORS_HEADERS, "Retry-After": String(limit.retryAfterSeconds) },
+      }
     );
   }
 

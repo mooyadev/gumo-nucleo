@@ -120,3 +120,13 @@ Registro das principais decisões técnicas adotadas no **Gumô Núcleo** (`mooy
   - Colunas novas entram pela revisão 3 da migração de integridade (`SCHEMA_VERSION` segue `7`, zero `PRAGMA`). `updated_at` não muda ao visualizar.
   - Atalho `/p/[slug]` reexporta a mesma página (link curto para WhatsApp); `/proposta/[slug]` continua válido para links já enviados.
 - **Consequências:** Prospects atrás do mesmo NAT dentro de 60 s contam como uma visualização. Um bot com User-Agent de navegador comum ainda pode contar. O tempo de leitura (duração na página) não é medido — só abertura, primeira e última visualização.
+
+## ADR-013 — Hardening dos endpoints públicos: limite por IP em hash, só o nome no link e contato configurável
+
+- **Contexto:** a auditoria pós-sprint apontou que o link da proposta expunha o e-mail de quem respondeu, que os POST públicos não tinham limite e que o botão de WhatsApp abria sem destinatário.
+- **Decisão:**
+  - `toPublicProposalView` devolve só o nome de quem respondeu; o valor completo continua em `proposals.accepted_by`.
+  - Limite em janela fixa por ação + hash do IP, contado em um único `INSERT … ON CONFLICT … RETURNING`. Se o D1 falhar, a requisição passa.
+  - `licenses/verify` responde **503** ao passar do limite, não 429: versões publicadas do Gumô Bid marcam a licença como inativa em qualquer 4xx. O limite é folgado porque todos os clientes do Bid chegam pelo mesmo IP.
+  - O número comercial vem de `COMMERCIAL_WHATSAPP`, no painel da Cloudflare. Sem ele, a página oferece e-mail.
+- **Consequências:** quem está atrás do mesmo NAT divide o limite de 10 respostas a cada 10 minutos. `COMMERCIAL_WHATSAPP` precisa ser configurado em produção para o botão de WhatsApp aparecer.
