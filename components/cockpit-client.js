@@ -12,6 +12,7 @@ import {
   isSafeHttpsUrl,
   toMonthlyCostCents,
 } from "@/lib/metrics";
+import { CheckIcon, ExternalLinkIcon, RefreshIcon } from "@/components/icons";
 
 const PRODUCT_STATUS_LABELS = {
   producao: { label: "Produção", className: "pill-success" },
@@ -203,7 +204,7 @@ export function CockpitClient({
               className="btn btn-sm"
               onClick={() => handleCopyUrl(product)}
             >
-              {isCopied ? "Copiado ✓" : "Copiar"}
+              {isCopied ? <><CheckIcon /> Copiado</> : "Copiar"}
             </button>
           )}
         </div>
@@ -220,7 +221,7 @@ export function CockpitClient({
                 rel="noopener noreferrer"
                 className="btn btn-sm"
               >
-                Abrir ↗
+                Abrir <ExternalLinkIcon />
               </a>
             )}
             {isSafeHttpsUrl(product.health_url) && dbReady && (
@@ -360,7 +361,7 @@ export function CockpitClient({
             onClick={() => handleCheckUptime()}
             disabled={checkingUptime || !dbReady}
           >
-            {checkingUptime ? "Testando uptime..." : "↻ Testar uptime agora"}
+            {checkingUptime ? "Testando uptime..." : <><RefreshIcon /> Testar uptime agora</>}
           </button>
         </div>
 

@@ -17,6 +17,7 @@ import {
   normalizeThemePref,
   resolveEffectiveTheme,
 } from "@/lib/theme";
+import { ChevronIcon, CloseIcon } from "@/components/icons";
 
 const COOKIE_MAX_AGE = 31536000;
 
@@ -304,7 +305,7 @@ export function AppShell({
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Fechar menu lateral"
           >
-            ✕
+            <CloseIcon />
           </button>
         </div>
 
@@ -426,7 +427,7 @@ export function AppShell({
                 <span className="sidebar-user-email mono">{user?.email}</span>
               </span>
               <span className="sidebar-profile-chevron" aria-hidden="true">
-                {profileOpen ? "▾" : "▴"}
+                <ChevronIcon up={!profileOpen} />
               </span>
             </button>
           </div>

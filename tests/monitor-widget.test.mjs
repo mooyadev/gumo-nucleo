@@ -144,12 +144,12 @@ test("1. classifica up/degraded/down e decide transições up → down → up", 
   const emailBody = JSON.parse(mock.emailCalls[0].init.body);
   assert.deepEqual(emailBody.to, ["gustavo@gumovibetech.com.br"]);
 
-  // Ciclo 3: Flow volta → "✅ Flow voltou ao ar"
+  // Ciclo 3: Flow volta → "Flow voltou ao ar"
   state.flow = "up";
   const r3 = await runMonitorCycle({ db, env: ENV, fetchImpl: mock.fetchImpl, now: at("2026-12-17T10:30:00Z") });
   assert.equal(r3.notifications.length, 1);
   assert.equal(r3.notifications[0].type, "recovery");
-  assert.equal(r3.notifications[0].title, "✅ Flow voltou ao ar");
+  assert.equal(r3.notifications[0].title, "Flow voltou ao ar");
   assert.equal(mock.ntfyCalls.length, 2);
 
   // Persistência: 12 checks gravados e estado final up
@@ -242,7 +242,7 @@ test("3. resumo diário enviado 1x por dia a partir das 08:00 AMT (12:00 UTC)", 
 
 test("4. payload ntfy mockado: headers Title/Priority/Tags/Click/Authorization e falha graciosa", async () => {
   const req = buildNtfyRequest(ENV, {
-    title: "✅ Flow voltou ao ar",
+    title: "Resumo diário Gumô · 4/4 online",
     message: "Flow está online novamente.",
     priority: "default",
     tags: ["white_check_mark"],
@@ -259,7 +259,7 @@ test("4. payload ntfy mockado: headers Title/Priority/Tags/Click/Authorization e
   const decoded = new TextDecoder().decode(
     Uint8Array.from(atob(req.init.headers.Title.slice(10, -2)), (c) => c.charCodeAt(0))
   );
-  assert.equal(decoded, "✅ Flow voltou ao ar");
+  assert.equal(decoded, "Resumo diário Gumô · 4/4 online");
   assert.equal(encodeHeaderValue("Gumo Nucleo"), "Gumo Nucleo");
   // Headers válidos para fetch real
   assert.doesNotThrow(() => new Headers(req.init.headers));

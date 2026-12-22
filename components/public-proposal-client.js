@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Symbol04A } from "@/components/brand-marks";
 import { formatBRLFromCents } from "@/lib/metrics";
+import { CheckIcon } from "@/components/icons";
 
 function formatDateBr(dateStr) {
   if (!dateStr) return null;
@@ -194,7 +195,7 @@ export function PublicProposalClient({ initialProposal, contact }) {
           {proposal.status === "accepted" ? (
             <div className="proposal-status-box is-accepted">
               <h2 className="section-title" style={{ color: "#10B981", marginBottom: 6 }}>
-                Proposta aprovada ✓
+                <CheckIcon size={16} /> Proposta aprovada
               </h2>
               <p style={{ margin: "0 0 14px 0", color: "var(--text-secondary)", fontSize: 14 }}>
                 Aprovada por <strong>{proposal.accepted_by || proposal.client_name}</strong>

@@ -8,6 +8,7 @@ import {
   LICENSE_PRODUCT_MAP,
   computeLicenseKpis,
 } from "@/lib/licenses-crypto";
+import { CheckIcon, CloseIcon } from "@/components/icons";
 
 const STATUS_META = {
   active: { label: "Ativa", className: "pill-success" },
@@ -585,7 +586,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
                             className="btn btn-sm"
                             onClick={() => copyText(`key-${lic.id}`, lic.license_key)}
                           >
-                            {copiedTag === `key-${lic.id}` ? "Copiada ✓" : "Copiar"}
+                            {copiedTag === `key-${lic.id}` ? <><CheckIcon /> Copiada</> : "Copiar"}
                           </button>
                         </div>
                         <div style={{ fontWeight: 600, marginTop: 4 }}>{lic.customer_name}</div>
@@ -663,7 +664,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
                             className="btn btn-sm"
                             onClick={() => copyText(`tok-${lic.id}`, lic.signed_token)}
                           >
-                            {copiedTag === `tok-${lic.id}` ? "Token ✓" : "Copiar Token Offline"}
+                            {copiedTag === `tok-${lic.id}` ? <><CheckIcon /> Token</> : "Copiar Token Offline"}
                           </button>
 
                           {lic.license_type === "desktop" && lic.machine_id && (
@@ -784,7 +785,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
               disabled={!keyMeta?.public_key_pem}
               onClick={() => copyText("pub-pem", keyMeta?.public_key_pem)}
             >
-              {copiedTag === "pub-pem" ? "PEM Copiado ✓" : "Copiar PEM"}
+              {copiedTag === "pub-pem" ? <><CheckIcon /> PEM Copiado</> : "Copiar PEM"}
             </button>
             <button
               type="button"
@@ -794,7 +795,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
                 copyText("pub-jwk", JSON.stringify(keyMeta?.public_key_jwk, null, 2))
               }
             >
-              {copiedTag === "pub-jwk" ? "JWK Copiado ✓" : "Copiar JWK"}
+              {copiedTag === "pub-jwk" ? <><CheckIcon /> JWK Copiado</> : "Copiar JWK"}
             </button>
           </div>
 
@@ -939,7 +940,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
                 onClick={() => setIssueOpen(false)}
                 aria-label="Fechar modal"
               >
-                ✕
+                <CloseIcon />
               </button>
             </div>
 
@@ -1162,7 +1163,7 @@ const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")
                 onClick={() => setAuditLicense(null)}
                 aria-label="Fechar auditoria"
               >
-                ✕
+                <CloseIcon />
               </button>
             </div>
 

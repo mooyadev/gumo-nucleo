@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { PilotStatusIcon } from "@/components/icons";
 
 const COLLAPSED_ROWS = 5;
 
@@ -58,12 +59,12 @@ export function PilotHealthCard({ rows = [], error = null }) {
         {rows.length > 0 && (
           <ul className="pilot-health-summary" aria-label="Resumo por status">
             {[
-              ["risk", "▲", "em risco", "em risco"],
-              ["attention", "●", "em atenção", "em atenção"],
-              ["active", "✓", "ativo", "ativos"],
-            ].map(([key, icon, one, many]) => (
+              ["risk", "em risco", "em risco"],
+              ["attention", "em atenção", "em atenção"],
+              ["active", "ativo", "ativos"],
+            ].map(([key, one, many]) => (
               <li key={key} className={`pilot-status pilot-status--${key}`}>
-                <span aria-hidden="true">{icon}</span> {counts[key] || 0} {(counts[key] || 0) === 1 ? one : many}
+                <PilotStatusIcon status={key} /> {counts[key] || 0} {(counts[key] || 0) === 1 ? one : many}
               </li>
             ))}
           </ul>
@@ -91,7 +92,7 @@ export function PilotHealthCard({ rows = [], error = null }) {
                 className={`pilot-status pilot-status--${row.status.key}`}
                 title={row.reason}
               >
-                <span aria-hidden="true">{row.status.icon}</span> {row.status.label}
+                <PilotStatusIcon status={row.status.key} /> {row.status.label}
               </span>
               <div className="pilot-health-company">
                 <strong>{row.companyName}</strong>
