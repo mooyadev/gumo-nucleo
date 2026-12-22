@@ -47,7 +47,12 @@ function createD1() {
     all: async () => ({ results: sqlite.prepare(sql).all(...params) }),
     run: async () => ({ success: true, meta: { changes: Number(sqlite.prepare(sql).run(...params).changes ?? 0) } }),
   });
-  return { prepare: (sql) => statement(sql), sqlite };
+  const batch = async (statements) => {
+    const out = [];
+    for (const item of statements) out.push(await item.run());
+    return out;
+  };
+  return { prepare: (sql) => statement(sql), batch, sqlite };
 }
 
 function addClient(db, { id, name, slug, notes, phone = "(65) 99988-7766", contact = "Maria Souza", status = "active" }) {

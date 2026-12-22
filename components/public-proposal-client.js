@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Symbol04A } from "@/components/brand-marks";
-import { buildWhatsAppLink } from "@/lib/clients-engine";
 import { formatBRLFromCents } from "@/lib/metrics";
 
 function formatDateBr(dateStr) {
@@ -25,18 +24,13 @@ function formatDateBr(dateStr) {
   }
 }
 
-export function PublicProposalClient({ initialProposal }) {
+export function PublicProposalClient({ initialProposal, contact }) {
   const [proposal, setProposal] = useState(initialProposal);
   const [responderName, setResponderName] = useState("");
   const [responderEmail, setResponderEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
-
-  const whatsappHref = buildWhatsAppLink(
-    "",
-    `Olá equipe Gumô Vibe Tech! Estou analisando a proposta "${proposal.title}" (${proposal.client_name}).`
-  );
 
   const handleRespond = async (action) => {
     if (submitting) return;
@@ -71,7 +65,7 @@ export function PublicProposalClient({ initialProposal }) {
         setSuccessMsg(
           action === "accept"
             ? "Proposta aprovada com sucesso! Nossa equipe entrará em contato para iniciar o onboarding."
-            : "Resposta registrada. Caso deseje ajustar escopo ou valores, fale conosco no WhatsApp."
+            : "Resposta registrada. Caso deseje ajustar escopo ou valores, fale com a gente."
         );
       }
     } catch {
@@ -206,13 +200,8 @@ export function PublicProposalClient({ initialProposal }) {
                 Aprovada por <strong>{proposal.accepted_by || proposal.client_name}</strong>
                 {proposal.accepted_at ? ` em ${formatDateBr(proposal.accepted_at)}` : ""}.
               </p>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary"
-              >
-                Falar no WhatsApp
+              <a href={contact.href} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                {contact.label}
               </a>
             </div>
           ) : proposal.status === "declined" ? (
@@ -222,15 +211,10 @@ export function PublicProposalClient({ initialProposal }) {
               </h2>
               <p style={{ margin: "0 0 14px 0", color: "var(--text-secondary)", fontSize: 14 }}>
                 Registrada por <strong>{proposal.accepted_by || proposal.client_name}</strong>. Se
-                quiser revisar o escopo ou negociar condições, chame a gente no WhatsApp.
+                quiser revisar o escopo ou negociar condições, fale com a gente.
               </p>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary"
-              >
-                Falar no WhatsApp
+              <a href={contact.href} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                {contact.label}
               </a>
             </div>
           ) : proposal.is_expired ? (
@@ -244,13 +228,8 @@ export function PublicProposalClient({ initialProposal }) {
                 e não pode mais ser aprovada online. Fale com a gente para receber uma versão
                 atualizada.
               </p>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary"
-              >
-                Falar no WhatsApp
+              <a href={contact.href} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                {contact.label}
               </a>
             </div>
           ) : (
@@ -263,10 +242,7 @@ export function PublicProposalClient({ initialProposal }) {
                 implantação com a Gumô Vibe Tech.
               </p>
 
-              <div
-                className="form-grid"
-                style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", marginBottom: 18 }}
-              >
+              <div className="form-grid proposal-form-grid">
                 <div className="field">
                   <label htmlFor="pub-name">Seu nome completo *</label>
                   <input
@@ -300,13 +276,8 @@ export function PublicProposalClient({ initialProposal }) {
                 >
                   {submitting ? "Confirmando..." : "Aprovar Proposta"}
                 </button>
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn"
-                >
-                  Falar no WhatsApp
+                <a href={contact.href} target="_blank" rel="noopener noreferrer" className="btn">
+                  {contact.label}
                 </a>
                 <button
                   type="button"

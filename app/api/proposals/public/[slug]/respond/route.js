@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
-import { respondToPublicProposal } from "@/lib/clients-engine";
 import { getClientsDbContext } from "@/lib/clients-server";
+import { getEnvVar, getSafeCloudflareEnv } from "@/lib/cloudflare-env";
+import { handlePublicProposalResponse } from "@/lib/proposal-response";
+import { runInBackground } from "@/lib/proposal-tracking-server";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Rota pública para aceite ou recusa de proposta em /proposta/[slug] — sem sessão Google.
@@ -15,18 +18,10 @@ export async function POST(request, { params }) {
   }
 
   const { slug } = await params;
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Payload JSON inválido." }, { status: 400 });
-  }
-
-  const result = await respondToPublicProposal(db, slug, body);
+  const env = { ...(await getSafeCloudflareEnv()), SESSION_SECRET: await getEnvVar("SESSION_SECRET") };
+  const result = await handlePublicProposalResponse({ db, env, slug, request, background: runInBackground });
   return NextResponse.json(result.body, {
     status: result.statusCode,
-    headers: {
-      "Cache-Control": "no-store",
-    },
+    headers: { "Cache-Control": "no-store", ...result.headers },
   });
 }

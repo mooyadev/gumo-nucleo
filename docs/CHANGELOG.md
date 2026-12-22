@@ -4,32 +4,47 @@ Todas as entregas relevantes do **Gumô Núcleo** (`mooyadev/gumo-nucleo`) regis
 
 ---
 
-## [Não lançado] — Rastreamento de abertura das propostas comerciais
+## [1.5.0] — 2026-12-22 (Hardening, propostas rastreadas e saúde dos pilotos)
 
-### Adicionado
+Fecha tudo o que estava em "[Não lançado]" desde a v1.4.0 e o hardening da auditoria pós-sprint (ADR-013).
+
+### Segurança
+- **Proposta pública não mostra mais o e-mail** de quem respondeu: só o nome. O painel interno continua com o e-mail.
+- **Limite por IP nos POST públicos** (`lib/public-rate-limit.js`): 10 respostas de proposta a cada 10 min e 120 verificações de licença por minuto. O IP só é guardado como SHA-256 com `SESSION_SECRET`, na tabela `public_rate_limits`, criada sob demanda.
+
+### Corrigido
+- **Contato na proposta:** o WhatsApp abria sem destinatário. Agora usa `COMMERCIAL_WHATSAPP`; sem número configurado, o botão abre e-mail para o suporte.
+- **Celular:** o formulário de aprovação fica em 1 coluna até 640px.
+
+### Alterado
+- **Push ntfy também no aceite e na recusa**, em segundo plano e sem o e-mail do cliente.
+- **Sync dos pilotos** grava com `db.batch`, 100 empresas por vez.
+- `package-lock.json` versionado: instalação reproduzível com `npm ci`.
+- `1.5.0` em `package.json`, `package-lock.json`, `gumo.manifest.json` e `lib/health.js`. Testes em `tests/hardening-v150.test.mjs`.
+
+### Rastreamento de abertura das propostas comerciais
+
 - **Abertura do link público:** cada acesso real a `/proposta/[slug]` (e ao novo atalho curto `/p/[slug]`) incrementa `view_count` e grava `first_viewed_at` / `last_viewed_at`. Debounce atômico de 60 s por (proposta, hash SHA-256 do IP com sal do servidor — IP nunca em claro) em `proposal_view_hits`; ignora bots e geradores de preview (WhatsApp, Slack, Telegram, Googlebot, headless, curl…), prefetch do navegador/Next e o fundador com sessão válida. Visualizar não altera `updated_at` (a lista não reordena) e nada disso aparece no portal público (`lib/proposal-views.js`, `lib/proposal-tracking-server.js`, ADR-012).
 - **Push ntfy imediato:** "Prospect X abriu sua proposta comercial (visualização #N)" — prioridade alta na 1ª abertura, normal nas seguintes; enviado em `ctx.waitUntil`, sem atrasar a página do prospect.
 - **`/clientes` → Propostas:** badge de status (Enviada · não aberta / Vista · N× / Aceita / Recusada / Rascunho), linha do tempo Enviada → Vista (X vezes) → Aceita (com data no hover), última visualização e botão "Copiar link" (link curto `/p/<slug>`) com feedback instantâneo "Copiado!".
 - Migração de integridade revisão 3: colunas `first_viewed_at`, `last_viewed_at`, `view_count INTEGER DEFAULT 0` (e `accepted_at`, se faltar) em `proposals` + tabela `proposal_view_hits`. `SCHEMA_VERSION` segue `7`, zero `PRAGMA`.
 - Testes em `tests/proposal-views.test.mjs`.
 
-## [Não lançado] — Saúde dos Pilotos (Health Score de uso)
+### Saúde dos Pilotos (Health Score de uso)
 
-### Adicionado
 - **Cockpit — card "Saúde dos Pilotos":** clientes provisionados no Flow e no Bid com status **Em risco** (> 7 dias sem atividade, ou 0 ações após 48 h de onboarding), **Atenção** (4–7 dias, ou onboarding < 48 h sem ação), **Ativo** (≤ 3 dias) ou **Sem dados**; mostra empresa, produto, última atividade, ações na semana e botão de WhatsApp do contato. Em risco primeiro. Ícone + texto em cada status e contraste ≥ 4.5:1 nos dois temas (`components/pilot-health-card.js`, `lib/pilot-health.js`, ADR-011).
 - **Sync de 15 min:** `syncProductAiUsage` grava o `activity[]` aditivo do Flow/Bid em `pilot_activity` (uma linha por produto + tenant, só datas e contagem). Versões antigas do Flow/Bid continuam funcionando (nada é gravado).
 - Migração de integridade revisão 2 (`pilot_activity`); `SCHEMA_VERSION` segue `7`.
 - Testes em `tests/pilot-health.test.mjs`.
 
-## [Não lançado] — Ajustes de provisionamento Flow e cadastro por CNPJ
+### Ajustes de provisionamento Flow e cadastro por CNPJ
 
-### Alterado
 - **Provisionamento Flow — nova empresa em conta existente:** `provisionClientOnFlow` passa a ler `ownerExisted` e `companyAccessEmailSent` da resposta de `POST /api/internal/provision-tenant`. Com `companyAccessEmailSent = true`, `/clientes` informa que a nova empresa foi adicionada à conta existente e que o aviso foi enviado por e-mail (no lugar de "Convite não enviado (já tinha senha…)"). Mensagens centralizadas em `lib/provision-messages.js`.
 - **`/clientes` (novo/editar):** o campo `CPF / CNPJ` (com "Buscar CNPJ" e selo de situação) passa a ser o 1º campo do formulário, acima de `Empresa / Nome do Cliente`.
 - **`GET /api/cnpj/[cnpj]`:** novo campo normalizado `contato_sugerido` (aditivo aos 15 existentes) — 1º sócio/administrador do QSA (`qsa` na BrasilAPI/Minha Receita, `socios` no CNPJ.ws) ou, sem QSA, o nome do MEI sem o prefixo numérico da razão social, em Title Case. Preenche `Nome do Contato` em `/clientes` apenas quando vazio.
 - Testes em `tests/onda3-integracoes.test.mjs` e `tests/cnpj.test.mjs`. Sem migração; `SCHEMA_VERSION` segue `7`.
 
-### Adicionado — Contato da Receita e telefone comercial pelo Google Maps
+### Contato da Receita e telefone comercial pelo Google Maps
 - **`GET /api/cnpj/[cnpj]`:** novos campos `email_sugerido` e `telefone_sugerido` (aditivos). Em `/clientes`, e-mail e telefone da Receita deixam de ser autopreenchidos: aparecem como sugestão com o aviso "Dados da Receita — confirme se não é o contato do contador." e o botão de 1 clique "Usar este contato".
 - **`POST /api/cnpj/[cnpj]/google-places` (sessão obrigatória):** telefone comercial via Google Places API (New) Text Search, só pelo botão "Buscar telefone comercial (Google Maps)". Secret `GOOGLE_PLACES_API_KEY` no Worker; trava rígida de 30 consultas/dia em D1 (`google_places_daily_quota`, só dia + contador); resultado nunca gravado (`Cache-Control: no-store`) e exibido com "Fonte: Google Maps" (`lib/google-places.js`, ADR-010).
 - Testes em `tests/google-places.test.mjs`. `SCHEMA_VERSION` segue `7` (tabela de contador criada sob demanda).
